@@ -1,0 +1,43 @@
+<!--
+  Dark theme. Only colours from brand/ColourScheme.txt are used:
+    #4CB749 green (accent bars)   #32A3CD blue   #CD5C32 orange
+    #000000 black   #FFFFFF white   #808080 middle grey
+    #494CB7 purple  #B7494C maroon (additional, used alongside green)
+  Any new colour needs Fraser's sign-off.
+-->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Color x:Key="BrandGreenColor">#4CB749</Color>
+    <Color x:Key="BrandBlueColor">#32A3CD</Color>
+    <Color x:Key="BrandOrangeColor">#CD5C32</Color>
+    <Color x:Key="BrandPurpleColor">#494CB7</Color>
+    <Color x:Key="BrandMaroonColor">#B7494C</Color>
+    <Color x:Key="BrandGreyColor">#808080</Color>
+
+    <SolidColorBrush x:Key="BrandGreen" Color="#4CB749" />
+    <SolidColorBrush x:Key="BrandBlue" Color="#32A3CD" />
+    <SolidColorBrush x:Key="BrandOrange" Color="#CD5C32" />
+    <SolidColorBrush x:Key="BrandPurple" Color="#494CB7" />
+    <SolidColorBrush x:Key="BrandMaroon" Color="#B7494C" />
+    <SolidColorBrush x:Key="BrandGrey" Color="#808080" />
+    <SolidColorBrush x:Key="BrandBlack" Color="#000000" />
+    <SolidColorBrush x:Key="BrandWhite" Color="#FFFFFF" />
+
+    <!-- Semantic brushes used by every control -->
+    <SolidColorBrush x:Key="WindowBackground" Color="#000000" />
+    <SolidColorBrush x:Key="WindowForeground" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="MutedForeground" Color="#808080" />
+    <SolidColorBrush x:Key="BorderBrush" Color="#808080" />
+    <SolidColorBrush x:Key="AccentBrush" Color="#4CB749" />
+    <SolidColorBrush x:Key="OnAccentForeground" Color="#000000" />
+    <SolidColorBrush x:Key="KeepBrush" Color="#4CB749" />
+    <SolidColorBrush x:Key="RejectBrush" Color="#B7494C" />
+    <SolidColorBrush x:Key="OnRejectForeground" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="InfoBrush" Color="#32A3CD" />
+    <SolidColorBrush x:Key="WarningBrush" Color="#CD5C32" />
+    <SolidColorBrush x:Key="FocusBrush" Color="#494CB7" />
+    <SolidColorBrush x:Key="TransparentBrush" Color="Transparent" />
+
+    <!-- Simplified logo variant that reads on this background. Used unchanged. -->
+    <BitmapImage x:Key="HeaderLogo" UriSource="pack://application:,,,/Assets/Logos/SimplifiedLogo_Dark.png" />
+</ResourceDictionary>

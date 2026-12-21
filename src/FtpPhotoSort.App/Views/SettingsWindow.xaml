@@ -1,0 +1,76 @@
+<Window x:Class="FtpPhotoSort.App.Views.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Settings" Width="560" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Background="{DynamicResource WindowBackground}" Foreground="{DynamicResource WindowForeground}"
+        FontFamily="{StaticResource BodyFont}" FontSize="13">
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="8" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <Rectangle Fill="{DynamicResource AccentBrush}" />
+        <StackPanel Grid.Column="1" Margin="24,20">
+            <TextBlock Text="SETTINGS" Style="{StaticResource BrandTitle}" />
+
+            <!-- Grouping -->
+            <TextBlock Text="GROUPING" Style="{StaticResource BrandHeading}" Margin="0,22,0,8" Foreground="{DynamicResource AccentBrush}" />
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Right" Text="{Binding Value, ElementName=SensitivitySlider}" Style="{StaticResource BrandNumber}" Width="36" TextAlignment="Right" />
+                <TextBlock Text="How alike must photos be to group them?" />
+            </DockPanel>
+            <Slider x:Name="SensitivitySlider" Minimum="1" Maximum="10" Margin="0,6,0,0" />
+            <DockPanel>
+                <TextBlock Text="Near-identical only" Style="{StaticResource Muted}" FontSize="11" />
+                <TextBlock Text="Similar framing" Style="{StaticResource Muted}" FontSize="11" HorizontalAlignment="Right" />
+            </DockPanel>
+
+            <DockPanel Margin="0,14,0,0">
+                <TextBlock DockPanel.Dock="Right" Text="{Binding Value, ElementName=BurstSlider, StringFormat={}{0}s}" Style="{StaticResource BrandNumber}" Width="56" TextAlignment="Right" />
+                <TextBlock Text="Burst window (frames this close are grouped more loosely)" TextWrapping="Wrap" />
+            </DockPanel>
+            <Slider x:Name="BurstSlider" Minimum="0" Maximum="10" Margin="0,6,0,0" />
+
+            <DockPanel Margin="0,14,0,0">
+                <TextBlock DockPanel.Dock="Right" Text="{Binding Value, ElementName=GapSlider, StringFormat={}{0}m}" Style="{StaticResource BrandNumber}" Width="56" TextAlignment="Right" />
+                <TextBlock Text="Longest gap between near-identical shots" TextWrapping="Wrap" />
+            </DockPanel>
+            <Slider x:Name="GapSlider" Minimum="1" Maximum="60" Margin="0,6,0,0" />
+
+            <CheckBox x:Name="RecursiveBox" Content="Include subfolders" Margin="0,14,0,0" />
+            <CheckBox x:Name="HideSinglesBox" Content="Hide photos that have no similar shots" Margin="0,8,0,0" />
+
+            <!-- Removing -->
+            <TextBlock Text="REMOVING" Style="{StaticResource BrandHeading}" Margin="0,22,0,8" Foreground="{DynamicResource AccentBrush}" />
+            <RadioButton x:Name="RecycleRadio" GroupName="Delete" Content="Move to the Recycle Bin" />
+            <RadioButton x:Name="MoveRadio" GroupName="Delete" Content="Move into a &quot;_Rejected&quot; folder inside the photo folder" />
+            <TextBlock Style="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" Margin="24,2,0,0"
+                       Text="Matching RAW and sidecar files (same name, e.g. IMG_0001.CR3 / .xmp) are always removed with their photo." />
+
+            <!-- Appearance -->
+            <TextBlock Text="APPEARANCE" Style="{StaticResource BrandHeading}" Margin="0,22,0,8" Foreground="{DynamicResource AccentBrush}" />
+            <StackPanel Orientation="Horizontal">
+                <RadioButton x:Name="ThemeSystemRadio" GroupName="Theme" Content="Match Windows" Margin="0,0,18,0" />
+                <RadioButton x:Name="ThemeLightRadio" GroupName="Theme" Content="Light" Margin="0,0,18,0" />
+                <RadioButton x:Name="ThemeDarkRadio" GroupName="Theme" Content="Dark" />
+            </StackPanel>
+
+            <!-- Python -->
+            <TextBlock Text="SMARTER PICKS (PYTHON)" Style="{StaticResource BrandHeading}" Margin="0,22,0,8" Foreground="{DynamicResource AccentBrush}" />
+            <CheckBox x:Name="PythonBox" Content="Check faces, open eyes and full-size sharpness with Python + OpenCV" />
+            <TextBlock Style="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" Margin="24,2,0,8"
+                       Text="Optional. Needs Python 3 and: pip install -r python\requirements.txt (next to the app). Leave the path empty to find Python automatically." />
+            <DockPanel Margin="24,0,0,0">
+                <Button DockPanel.Dock="Right" Content="Test" Click="TestPython_Click" Margin="6,0,0,0" />
+                <TextBox x:Name="PythonPathBox" />
+            </DockPanel>
+            <TextBlock x:Name="PythonStatusText" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="24,6,0,0" FontSize="11" />
+
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,26,0,0">
+                <Button Content="Cancel" IsCancel="True" Click="Cancel_Click" />
+                <Button Content="Save" IsDefault="True" Click="Save_Click" Style="{StaticResource PrimaryButton}" Margin="4,0,0,0" />
+            </StackPanel>
+        </StackPanel>
+    </Grid>
+</Window>

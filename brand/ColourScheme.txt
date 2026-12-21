@@ -1,0 +1,11 @@
+4CB749	Green side/accent bars
+32a3cd	Blue Complementary Pair
+cd5c32	Orange Complementary Pair
+
+000000 Black
+ffffff white
+808080 middle grey
+
+Additional colours as needed (use alongside green)
+494cb7	Purple Complementary
+b7494c	Maroon Complementary
