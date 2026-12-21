@@ -8,7 +8,7 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
-    <!-- Static (default-axis) instance of the Sixtyfour variable font; WPF does not load variable fonts reliably. -->
+    <!-- Static default-axis instance of the Sixtyfour variable font, without the STAT table (WPF otherwise names the family "Sixtyfour Close"). -->
     <FontFamily x:Key="BrandFont">pack://application:,,,/FtpPhotoSort;component/Assets/Fonts/#Sixtyfour</FontFamily>
     <FontFamily x:Key="BodyFont">Segoe UI Variable Text, Segoe UI</FontFamily>
 
