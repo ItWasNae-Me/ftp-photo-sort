@@ -9,6 +9,8 @@ on:
 jobs:
   windows:
     runs-on: windows-latest
+    permissions:
+      contents: write   # only used by the manual "refresh screenshots" step below
     steps:
       - uses: actions/checkout@v4
 
@@ -60,3 +62,19 @@ jobs:
         with:
           name: FtpPhotoSort-win-x64
           path: publish
+
+      # Run the workflow manually (Actions > Build > Run workflow) to refresh docs/screenshots on that branch.
+      - name: Commit screenshots to docs/screenshots
+        if: github.event_name == 'workflow_dispatch'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force docs/screenshots | Out-Null
+          Copy-Item "$env:RUNNER_TEMP\screenshots\*.png" docs/screenshots/
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/screenshots
+          git diff --cached --quiet
+          if ($LASTEXITCODE -ne 0) {
+            git commit -m "Update app screenshots"
+            git push origin "HEAD:$env:GITHUB_REF_NAME"
+          }
