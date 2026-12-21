@@ -2,7 +2,11 @@
 
 A Windows app from **Fraser Takes Photos** for sorting photos: it groups similar shots so you can pick the best one and remove the rest.
 
-![Main logo](src/FtpPhotoSort.App/Assets/Logos/MainLogo.jpg)
+| Light | Dark |
+| --- | --- |
+| ![Light mode](docs/screenshots/2-groups-light.png) | ![Dark mode, compare view](docs/screenshots/4-compare-dark.png) |
+
+These screenshots are made by CI on Windows using the 18 synthetic test photos from `tools/make_sample_photos.py`. To refresh them, run the **Build** workflow by hand.
 
 ## What it does
 
