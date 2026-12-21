@@ -97,8 +97,9 @@ public static class MetadataReader
         int? iso = null;
         if (subIfd is not null)
         {
-            if (subIfd.TryGetRational(ExifDirectoryBase.TagFNumber, out var f) && f.Denominator != 0) fNumber = f.ToDouble();
-            if (subIfd.TryGetRational(ExifDirectoryBase.TagFocalLength, out var fl) && fl.Denominator != 0) focal = fl.ToDouble();
+            // TryGetDouble reads both rational (cameras) and floating point (some editors) values.
+            if (subIfd.TryGetDouble(ExifDirectoryBase.TagFNumber, out var f) && f > 0 && double.IsFinite(f)) fNumber = f;
+            if (subIfd.TryGetDouble(ExifDirectoryBase.TagFocalLength, out var fl) && fl > 0 && double.IsFinite(fl)) focal = fl;
             if (subIfd.TryGetInt32(ExifDirectoryBase.TagIsoEquivalent, out var isoValue)) iso = isoValue;
         }
 

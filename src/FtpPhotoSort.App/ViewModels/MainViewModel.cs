@@ -30,6 +30,7 @@ public sealed partial class MainViewModel : ObservableObject
         GroupsView = CollectionViewSource.GetDefaultView(Groups);
         GroupsView.GroupDescriptions.Add(new PropertyGroupDescription(nameof(GroupViewModel.EventId)));
         GroupsView.Filter = o => o is GroupViewModel g && (!HideSingles || !g.IsSingle || g.HasRejects);
+        ThemeService.ThemeChanged += (_, _) => OnPropertyChanged(nameof(ThemeButtonText));
     }
 
     // ---------- Hooks supplied by the window (keeps dialogs out of the view model) ----------
@@ -511,7 +512,6 @@ public sealed partial class MainViewModel : ObservableObject
         Settings.Theme = ThemeService.IsDark ? ThemeMode.Light : ThemeMode.Dark;
         Settings.Save();
         ThemeService.Apply(Settings.Theme);
-        OnPropertyChanged(nameof(ThemeButtonText));
     }
 
     public string ThemeButtonText => ThemeService.IsDark ? "Light mode" : "Dark mode";
@@ -537,7 +537,6 @@ public sealed partial class MainViewModel : ObservableObject
         if (themeChanged)
         {
             ThemeService.Apply(Settings.Theme);
-            OnPropertyChanged(nameof(ThemeButtonText));
         }
 
         if (rescan && FolderPath is not null) await RescanAsync();

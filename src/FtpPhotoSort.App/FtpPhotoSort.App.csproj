@@ -20,7 +20,7 @@
 
   <ItemGroup>
     <!-- Brand assets are embedded unchanged. Logos must never be edited. -->
-    <Resource Include="Assets\Fonts\Sixtyfour.ttf" />
+    <Resource Include="Assets\Fonts\Sixtyfour-Regular.ttf" />
     <Resource Include="Assets\Logos\MainLogo.jpg" />
     <Resource Include="Assets\Logos\SimplifiedLogo_Light.png" />
     <Resource Include="Assets\Logos\SimplifiedLogo_Dark.png" />

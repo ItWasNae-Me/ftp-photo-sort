@@ -8,7 +8,8 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
-    <FontFamily x:Key="BrandFont">pack://application:,,,/Assets/Fonts/#Sixtyfour</FontFamily>
+    <!-- Static (default-axis) instance of the Sixtyfour variable font; WPF does not load variable fonts reliably. -->
+    <FontFamily x:Key="BrandFont">pack://application:,,,/FtpPhotoSort;component/Assets/Fonts/#Sixtyfour</FontFamily>
     <FontFamily x:Key="BodyFont">Segoe UI Variable Text, Segoe UI</FontFamily>
 
     <BitmapImage x:Key="MainLogo" UriSource="pack://application:,,,/Assets/Logos/MainLogo.jpg" />

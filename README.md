@@ -70,12 +70,12 @@ To try it without touching real photos, `python tools/make_sample_photos.py C:\T
 | `src/FtpPhotoSort.App` | WPF app (C#). Themes in `Themes/`, brand assets in `Assets/`. |
 | `python/ftp_analyse.py` | Optional OpenCV helper (faces, eyes, full-size sharpness). |
 | `tests/` | xUnit tests for the engine. |
-| `brand/` | The colour scheme and the solid-background logo variants, kept for reference. |
+| `brand/` | The colour scheme, the original variable font and the solid-background logo variants, kept for reference. |
 
 The perceptual hash comparison uses `BitOperations.PopCount`, which compiles to the CPU's `POPCNT` instruction, so no hand-written assembly was needed.
 
 ## Brand rules followed
 
 - **Colours**: only those in `brand/ColourScheme.txt`. Green `#4CB749` is the accent and side bars, white or black are the backgrounds (light or dark), middle grey `#808080` is borders and secondary text. Blue `#32A3CD` is for info and links, maroon `#B7494C` for reject and delete, and purple `#494CB7` for keyboard focus and the selected thumbnail. Orange `#CD5C32` is defined but not used yet. Any new colour needs sign-off.
-- **Font**: Sixtyfour (SIL OFL 1.1) only for key elements: the app title, section headings, counts, the BEST/KEEP/REJECT badges and the status line. Body text, buttons and menus use Segoe UI.
+- **Font**: Sixtyfour (SIL OFL 1.1, bundled as a static instance of the supplied variable font at its default axes, since WPF does not load variable fonts reliably; the original is in `brand/`) only for key elements: the app title, section headings, counts, the BEST/KEEP/REJECT badges and the status line. Body text, buttons and menus use Segoe UI.
 - **Logos** are used unchanged. The main logo (with the green bars) is on the welcome screen, the About box and the window icon. The header uses the simplified logo, with the dark-text version in light mode and the light-text version in dark mode.

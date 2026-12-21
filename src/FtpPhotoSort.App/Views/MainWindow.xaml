@@ -361,7 +361,17 @@
 
                         <TextBlock Text="Camera" Style="{StaticResource FieldLabel}" />
                         <TextBlock Text="{Binding CameraText}" Style="{StaticResource FieldValue}" />
-                        <TextBlock Text="{Binding LensText}" Style="{StaticResource Muted}" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding LensText}" TextWrapping="Wrap">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource Muted}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding LensText}" Value="{x:Null}">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
 
                         <TextBlock Text="Exposure" Style="{StaticResource FieldLabel}" />
                         <TextBlock Text="{Binding ExposureText}" Style="{StaticResource FieldValue}" />
