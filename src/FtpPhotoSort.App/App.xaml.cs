@@ -70,13 +70,32 @@ public partial class App : Application
             Render(window, Path.Combine(output, "5-compare-light.png"));
 
             File.WriteAllText(Path.Combine(output, "summary.txt"),
-                $"photos={vm.PhotoCount} groups={vm.GroupCount} marked={vm.MarkedCount}");
+                $"photos={vm.PhotoCount} groups={vm.GroupCount} marked={vm.MarkedCount} fonts={DescribeBrandFont()}");
             Shutdown(0);
         }
         catch (Exception ex)
         {
             File.WriteAllText(Path.Combine(output, "error.txt"), ex.ToString());
             Shutdown(1);
+        }
+    }
+
+    /// <summary>Reports what WPF made of the embedded brand font (for the CI smoke test).</summary>
+    private static string DescribeBrandFont()
+    {
+        try
+        {
+            var brand = (FontFamily)Current.FindResource("BrandFont");
+            var parts = new List<string> { $"resource={brand.Source}" };
+            foreach (var family in Fonts.GetFontFamilies(new Uri("pack://application:,,,/"), "./Assets/Fonts/"))
+                parts.Add($"found='{family.Source}' names={string.Join('/', family.FamilyNames.Values)}");
+            foreach (var typeface in brand.GetTypefaces())
+                parts.Add($"typeface ok={typeface.TryGetGlyphTypeface(out var g)} file={g?.FontUri}");
+            return string.Join("; ", parts);
+        }
+        catch (Exception ex)
+        {
+            return "error " + ex.GetType().Name + ": " + ex.Message;
         }
     }
 
