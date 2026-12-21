@@ -10,7 +10,7 @@ jobs:
   windows:
     runs-on: windows-latest
     permissions:
-      contents: write   # only used by the manual "refresh screenshots" step below
+      contents: write   # used by the release step and the manual "refresh screenshots" step below
     steps:
       - uses: actions/checkout@v4
 
@@ -26,7 +26,7 @@ jobs:
         run: dotnet test tests/FtpPhotoSort.Core.Tests -c Release
 
       - name: Publish app (self-contained, win-x64)
-        run: dotnet publish src/FtpPhotoSort.App -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -o publish
+        run: dotnet publish src/FtpPhotoSort.App -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -p:Version=1.0.${{ github.run_number }} -o publish
 
       - name: Make sample photos
         run: |
@@ -62,6 +62,21 @@ jobs:
         with:
           name: FtpPhotoSort-win-x64
           path: publish
+
+      # Every push to main (that is, every merged pull request) becomes a numbered GitHub Release with the zip attached.
+      - name: Publish GitHub Release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = "1.0.${{ github.run_number }}"
+          $tag = "v$version"
+          $zip = "FtpPhotoSort-$version-win-x64.zip"
+          Compress-Archive -Path publish\* -DestinationPath $zip
+          $notes = "Ready-to-run build of ${{ github.sha }}.`n`nDownload **$zip**, unzip it anywhere and run **FtpPhotoSort.exe**. Nothing needs installing."
+          gh release create $tag $zip --target "${{ github.sha }}" --title "FTP Photo Sort $version" --notes $notes --latest
+          Write-Output "::notice title=Release::Published $tag"
 
       # Run the workflow manually (Actions > Build > Run workflow) to refresh docs/screenshots on that branch.
       - name: Commit screenshots to docs/screenshots
