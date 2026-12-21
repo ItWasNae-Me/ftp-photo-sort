@@ -62,7 +62,7 @@ To make a folder you can copy to another PC:
 dotnet publish src/FtpPhotoSort.App -c Release -r win-x64 --self-contained true -o publish
 ```
 
-Each CI run also uploads a ready-built copy (`FtpPhotoSort-win-x64`) and light and dark screenshots under the run's **Artifacts**.
+Every merge to `main` publishes a ready-to-run zip on the [Releases page](https://github.com/ItWasNae-Me/ftp-photo-sort/releases/latest): download it, unzip it anywhere and run `FtpPhotoSort.exe`. Each CI run also uploads a ready-built copy (`FtpPhotoSort-win-x64`) and light and dark screenshots under the run's **Artifacts**.
 
 To try it without touching real photos, `python tools/make_sample_photos.py C:\Temp\samples` makes 18 test photos with times and GPS.
 
