@@ -1,0 +1,20 @@
+<Window x:Class="FtpPhotoSort.App.Views.AboutWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="About FTP Photo Sort" SizeToContent="WidthAndHeight" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Background="{DynamicResource WindowBackground}" Foreground="{DynamicResource WindowForeground}"
+        FontFamily="{StaticResource BodyFont}" FontSize="13">
+    <StackPanel Margin="28" Width="380">
+        <!-- Main logo, unedited -->
+        <Image Source="{StaticResource MainLogo}" Width="320" Height="320" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
+        <TextBlock Text="PHOTO SORT" Style="{StaticResource BrandTitle}" HorizontalAlignment="Center" Margin="0,20,0,4" />
+        <TextBlock x:Name="VersionText" Style="{StaticResource Muted}" HorizontalAlignment="Center" />
+        <TextBlock TextWrapping="Wrap" TextAlignment="Center" Margin="0,14,0,0"
+                   Text="Groups similar photos by time, place and look, suggests the best frame, and clears out the rest." />
+        <Button Content="fraser.takes.photos" Style="{StaticResource LinkButton}" HorizontalAlignment="Center" Margin="0,12,0,0" Click="Site_Click" />
+        <TextBlock Style="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" TextAlignment="Center" Margin="0,16,0,0"
+                   Text="Sixtyfour typeface by Jens Kutilek, SIL Open Font License 1.1." />
+        <Button Content="Close" IsCancel="True" IsDefault="True" HorizontalAlignment="Center" Margin="0,18,0,0" Click="Close_Click" />
+    </StackPanel>
+</Window>

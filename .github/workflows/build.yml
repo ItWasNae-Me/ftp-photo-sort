@@ -1,0 +1,80 @@
+name: Build
+
+on:
+  push:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    permissions:
+      contents: write   # only used by the manual "refresh screenshots" step below
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Test engine
+        run: dotnet test tests/FtpPhotoSort.Core.Tests -c Release
+
+      - name: Publish app (self-contained, win-x64)
+        run: dotnet publish src/FtpPhotoSort.App -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -o publish
+
+      - name: Make sample photos
+        run: |
+          python -m pip install --quiet pillow
+          python tools/make_sample_photos.py "$env:RUNNER_TEMP\samples"
+
+      - name: UI smoke test (light + dark screenshots)
+        shell: pwsh
+        run: |
+          $out = "$env:RUNNER_TEMP\screenshots"
+          $p = Start-Process -FilePath publish\FtpPhotoSort.exe -ArgumentList '--screenshots', "$env:RUNNER_TEMP\samples", $out -PassThru
+          if (-not $p.WaitForExit(180000)) { $p.Kill(); Write-Output "::error::App did not finish within 3 minutes"; exit 1 }
+          if (Test-Path "$out\error.txt") {
+            $err = (Get-Content "$out\error.txt" -Raw) -replace "`r?`n", '%0A'
+            Write-Output "::error title=UI smoke test failed::$err"
+            exit 1
+          }
+          if ($p.ExitCode -ne 0) { Write-Output "::error::App exited with code $($p.ExitCode)"; exit 1 }
+          Get-Content "$out\summary.txt"
+          Write-Output "::notice title=UI smoke test::$(Get-Content "$out\summary.txt")"
+          Get-ChildItem $out
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: ${{ runner.temp }}/screenshots
+          if-no-files-found: ignore
+
+      - name: Upload app
+        uses: actions/upload-artifact@v4
+        with:
+          name: FtpPhotoSort-win-x64
+          path: publish
+
+      # Run the workflow manually (Actions > Build > Run workflow) to refresh docs/screenshots on that branch.
+      - name: Commit screenshots to docs/screenshots
+        if: github.event_name == 'workflow_dispatch'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force docs/screenshots | Out-Null
+          Copy-Item "$env:RUNNER_TEMP\screenshots\*.png" docs/screenshots/
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/screenshots
+          git diff --cached --quiet
+          if ($LASTEXITCODE -ne 0) {
+            git commit -m "Update app screenshots"
+            git push origin "HEAD:$env:GITHUB_REF_NAME"
+          }

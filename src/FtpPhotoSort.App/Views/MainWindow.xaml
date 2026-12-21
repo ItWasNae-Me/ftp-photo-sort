@@ -1,0 +1,430 @@
+<Window x:Class="FtpPhotoSort.App.Views.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:FtpPhotoSort.App.ViewModels"
+        Title="FTP Photo Sort"
+        Width="1440" Height="900" MinWidth="1000" MinHeight="640"
+        WindowStartupLocation="CenterScreen"
+        Icon="pack://application:,,,/Assets/Logos/MainLogo.jpg"
+        Background="{DynamicResource WindowBackground}"
+        Foreground="{DynamicResource WindowForeground}"
+        FontFamily="{StaticResource BodyFont}" FontSize="13"
+        UseLayoutRounding="True" SnapsToDevicePixels="True">
+
+    <Window.Resources>
+        <!-- Overlay badges on a preview: suggested keeper + current decision -->
+        <DataTemplate x:Key="PhotoBadges" DataType="{x:Type vm:PhotoViewModel}">
+            <StackPanel Orientation="Horizontal" Margin="8">
+                <Border Background="{DynamicResource AccentBrush}" Padding="8,4" Margin="0,0,6,0"
+                        Visibility="{Binding IsBest, Converter={StaticResource BoolToVisibility}}">
+                    <TextBlock Text="BEST" Style="{StaticResource BrandBadge}" FontSize="12" Foreground="{DynamicResource OnAccentForeground}" />
+                </Border>
+                <Border Padding="8,4">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Decision}" Value="Keep">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                    <Setter Property="Background" Value="{DynamicResource KeepBrush}" />
+                                    <Setter Property="TextElement.Foreground" Value="{DynamicResource OnAccentForeground}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Decision}" Value="Reject">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                    <Setter Property="Background" Value="{DynamicResource RejectBrush}" />
+                                    <Setter Property="TextElement.Foreground" Value="{DynamicResource OnRejectForeground}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <TextBlock Text="{Binding DecisionText}" FontFamily="{StaticResource BrandFont}" FontSize="12" />
+                </Border>
+            </StackPanel>
+        </DataTemplate>
+    </Window.Resources>
+
+    <Grid Background="{DynamicResource WindowBackground}">
+        <Grid.ColumnDefinitions>
+            <!-- Green side bars, as on the main logo -->
+            <ColumnDefinition Width="10" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="10" />
+        </Grid.ColumnDefinitions>
+        <Rectangle Grid.Column="0" Fill="{DynamicResource AccentBrush}" />
+        <Rectangle Grid.Column="2" Fill="{DynamicResource AccentBrush}" />
+
+        <Grid Grid.Column="1">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- ================= Header ================= -->
+            <Border Grid.Row="0" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="14,10">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Image Source="{DynamicResource HeaderLogo}" Height="46" Stretch="Uniform"
+                               RenderOptions.BitmapScalingMode="HighQuality" ToolTip="Fraser Takes Photos" />
+                        <TextBlock Text="PHOTO SORT" Style="{StaticResource BrandTitle}" VerticalAlignment="Center" Margin="16,0,0,0" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="1" Text="{Binding FolderPath}" Style="{StaticResource Muted}"
+                               VerticalAlignment="Center" Margin="18,0" ToolTip="{Binding FolderPath}" />
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button Content="Open folder…" Command="{Binding OpenFolderCommand}" Style="{StaticResource PrimaryButton}" ToolTip="Ctrl+O" />
+                        <Button Content="Rescan" Command="{Binding RescanCommand}" IsEnabled="{Binding HasLibrary}" ToolTip="F5" />
+                        <Button Content="Settings" Command="{Binding OpenSettingsCommand}" />
+                        <Button Content="{Binding ThemeButtonText}" Command="{Binding ToggleThemeCommand}" ToolTip="Ctrl+T" />
+                        <Button Content="About" Command="{Binding AboutCommand}" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- ================= Welcome (no folder yet) ================= -->
+            <Grid Grid.Row="1" x:Name="Welcome">
+                <Grid.Style>
+                    <Style TargetType="Grid">
+                        <Setter Property="Visibility" Value="Collapsed" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding HasLibrary}" Value="False">
+                                <Setter Property="Visibility" Value="Visible" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Grid.Style>
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="560">
+                    <!-- Main logo, shown as supplied -->
+                    <Image Source="{StaticResource MainLogo}" Width="380" Height="380" Stretch="Uniform"
+                           RenderOptions.BitmapScalingMode="HighQuality" />
+                    <TextBlock Text="SORT. PICK. KEEP." Style="{StaticResource BrandTitle}" HorizontalAlignment="Center" Margin="0,26,0,8" />
+                    <TextBlock TextWrapping="Wrap" TextAlignment="Center" Style="{StaticResource Muted}"
+                               Text="Open a folder and similar shots are grouped by time, place and how they look. Pick the keeper, mark the rest, and remove them in one go." />
+                    <Button Content="Open a folder…" Command="{Binding OpenFolderCommand}" Style="{StaticResource PrimaryButton}"
+                            HorizontalAlignment="Center" Margin="0,22,0,0" Padding="22,9" FontSize="14" />
+                    <TextBlock Text="{Binding StatusText}" Style="{StaticResource BrandBadge}" HorizontalAlignment="Center" Margin="0,18,0,0"
+                               Foreground="{DynamicResource MutedForeground}"
+                               Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}" />
+                </StackPanel>
+            </Grid>
+
+            <!-- ================= Library ================= -->
+            <Grid Grid.Row="1" Visibility="{Binding HasLibrary, Converter={StaticResource BoolToVisibility}}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="320" MinWidth="240" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="290" MinWidth="220" />
+                </Grid.ColumnDefinitions>
+
+                <!-- Groups -->
+                <DockPanel Grid.Column="0">
+                    <StackPanel DockPanel.Dock="Top" Margin="14,12,14,6">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="GROUPS" Style="{StaticResource BrandHeading}" />
+                            <TextBlock Text="{Binding GroupCount}" Style="{StaticResource BrandHeading}" Foreground="{DynamicResource AccentBrush}" Margin="10,0,0,0" />
+                        </StackPanel>
+                        <TextBlock Style="{StaticResource Muted}" Margin="0,4,0,8">
+                            <Run Text="{Binding ReviewedCount, Mode=OneWay}" /><Run Text=" reviewed · " /><Run Text="{Binding PhotoCount, Mode=OneWay}" /><Run Text=" photos" />
+                        </TextBlock>
+                        <CheckBox Content="Hide single photos" IsChecked="{Binding HideSingles}" />
+                    </StackPanel>
+
+                    <ListBox x:Name="GroupList" ItemsSource="{Binding GroupsView}" SelectedItem="{Binding SelectedGroup}"
+                             ItemContainerStyle="{StaticResource GroupListItem}"
+                             VirtualizingPanel.IsVirtualizingWhenGrouping="True"
+                             VirtualizingPanel.ScrollUnit="Pixel"
+                             SelectionChanged="GroupList_SelectionChanged">
+                        <ListBox.GroupStyle>
+                            <GroupStyle>
+                                <GroupStyle.HeaderTemplate>
+                                    <DataTemplate>
+                                        <Border BorderBrush="{DynamicResource AccentBrush}" BorderThickness="0,0,0,2" Margin="8,14,8,4" Padding="4,0,0,4">
+                                            <TextBlock Text="{Binding Items[0].EventTitle}" FontWeight="SemiBold" TextWrapping="Wrap"
+                                                       Foreground="{DynamicResource WindowForeground}" />
+                                        </Border>
+                                    </DataTemplate>
+                                </GroupStyle.HeaderTemplate>
+                            </GroupStyle>
+                        </ListBox.GroupStyle>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:GroupViewModel}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="76" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <Border Width="72" Height="72" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
+                                        <Image Source="{Binding Best.Thumbnail}" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality" />
+                                    </Border>
+                                    <StackPanel Grid.Column="1" Margin="10,2,4,0" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding CountText}" Style="{StaticResource BrandBadge}" />
+                                        <TextBlock Text="{Binding TimeText}" Margin="0,5,0,0" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding Best.CameraText}" Style="{StaticResource Muted}" FontSize="11" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                                        <Border Background="{DynamicResource RejectBrush}" CornerRadius="2" Padding="5,2"
+                                                Visibility="{Binding HasRejects, Converter={StaticResource BoolToVisibility}}" ToolTip="Marked for deletion">
+                                            <TextBlock Text="{Binding RejectText}" Style="{StaticResource BrandBadge}" Foreground="{DynamicResource OnRejectForeground}" />
+                                        </Border>
+                                        <TextBlock Text="✓" FontSize="16" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" Margin="0,4,0,0"
+                                                   Visibility="{Binding IsReviewed, Converter={StaticResource BoolToVisibility}}" ToolTip="Reviewed" />
+                                    </StackPanel>
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+
+                <GridSplitter Grid.Column="1" Width="1" Background="{DynamicResource BorderBrush}" HorizontalAlignment="Stretch" ResizeBehavior="PreviousAndNext" />
+
+                <!-- Viewer -->
+                <Grid Grid.Column="2">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <!-- Group actions -->
+                    <Border Grid.Row="0" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="12,10">
+                        <WrapPanel VerticalAlignment="Center">
+                            <Button Content="Keep best, reject rest  (B)" Command="{Binding KeepBestRejectRestCommand}" Style="{StaticResource PrimaryButton}" Margin="0,0,4,0" />
+                            <Button Content="Keep this, reject rest  (Enter)" Command="{Binding KeepThisRejectRestCommand}" />
+                            <Button Content="Keep all  (A)" Command="{Binding KeepAllCommand}" />
+                            <Button Content="Reset group" Command="{Binding ResetGroupCommand}" />
+                            <ToggleButton Content="Compare  (C)" IsChecked="{Binding IsCompareMode}" />
+                            <ToggleButton Content="Zoom  (Z)" IsChecked="{Binding IsZoomed}" ToolTip="View at full preview size. Click the photo to zoom to a spot." />
+                        </WrapPanel>
+                    </Border>
+
+                    <!-- Single preview -->
+                    <Grid Grid.Row="1" Margin="12">
+                        <Grid.Style>
+                            <Style TargetType="Grid">
+                                <Setter Property="Visibility" Value="Visible" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsCompareMode}" Value="True">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Grid.Style>
+                        <ScrollViewer x:Name="PreviewScroller" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Disabled">
+                            <Image x:Name="PreviewImage" Source="{Binding PreviewImage}" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"
+                                   MouseLeftButtonDown="Preview_MouseLeftButtonDown" />
+                        </ScrollViewer>
+                        <ContentControl Content="{Binding SelectedPhoto}" ContentTemplate="{StaticResource PhotoBadges}" HorizontalAlignment="Left" VerticalAlignment="Top" />
+                        <TextBlock Text="LOADING" Style="{StaticResource BrandBadge}" Foreground="{DynamicResource MutedForeground}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   Visibility="{Binding IsPreviewLoading, Converter={StaticResource BoolToVisibility}}" />
+                    </Grid>
+
+                    <!-- Compare: pinned (left) vs current (right) -->
+                    <Grid Grid.Row="1" Margin="12" Visibility="{Binding IsCompareMode, Converter={StaticResource BoolToVisibility}}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <DockPanel Grid.Column="0">
+                            <TextBlock DockPanel.Dock="Bottom" Margin="0,6,0,0" Style="{StaticResource Muted}">
+                                <Run Text="Pinned (P): " /><Run Text="{Binding ComparePhoto.FileName, Mode=OneWay}" />
+                            </TextBlock>
+                            <Grid>
+                                <Image Source="{Binding CompareImage}" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
+                                <ContentControl Content="{Binding ComparePhoto}" ContentTemplate="{StaticResource PhotoBadges}" HorizontalAlignment="Left" VerticalAlignment="Top" />
+                            </Grid>
+                        </DockPanel>
+                        <Rectangle Grid.Column="1" Width="1" Fill="{DynamicResource BorderBrush}" HorizontalAlignment="Center" />
+                        <DockPanel Grid.Column="2">
+                            <TextBlock DockPanel.Dock="Bottom" Margin="0,6,0,0" Style="{StaticResource Muted}">
+                                <Run Text="Current: " /><Run Text="{Binding SelectedPhoto.FileName, Mode=OneWay}" />
+                            </TextBlock>
+                            <Grid>
+                                <Image Source="{Binding PreviewImage}" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
+                                <ContentControl Content="{Binding SelectedPhoto}" ContentTemplate="{StaticResource PhotoBadges}" HorizontalAlignment="Left" VerticalAlignment="Top" />
+                            </Grid>
+                        </DockPanel>
+                    </Grid>
+
+                    <!-- Filmstrip of the current group -->
+                    <Border Grid.Row="2" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Height="168">
+                        <ListBox x:Name="Filmstrip" ItemsSource="{Binding SelectedGroup.Photos}" SelectedItem="{Binding SelectedPhoto}"
+                                 ItemContainerStyle="{StaticResource FilmstripItem}"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                                 SelectionChanged="Filmstrip_SelectionChanged" Padding="8,4">
+                            <ListBox.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <VirtualizingStackPanel Orientation="Horizontal" />
+                                </ItemsPanelTemplate>
+                            </ListBox.ItemsPanel>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vm:PhotoViewModel}">
+                                    <Grid Width="128">
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="112" />
+                                            <RowDefinition Height="6" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
+                                        <Image Source="{Binding Thumbnail}" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
+                                        <!-- Faded when rejected -->
+                                        <Rectangle Fill="{DynamicResource WindowBackground}" Opacity="0.55"
+                                                   Visibility="{Binding IsReject, Converter={StaticResource BoolToVisibility}}" />
+                                        <Border Background="{DynamicResource AccentBrush}" Padding="4,1" HorizontalAlignment="Left" VerticalAlignment="Top"
+                                                Visibility="{Binding IsBest, Converter={StaticResource BoolToVisibility}}" ToolTip="Suggested keeper">
+                                            <TextBlock Text="BEST" Style="{StaticResource BrandBadge}" Foreground="{DynamicResource OnAccentForeground}" />
+                                        </Border>
+                                        <!-- Decision bar: green keep / maroon reject -->
+                                        <Rectangle Grid.Row="1">
+                                            <Rectangle.Style>
+                                                <Style TargetType="Rectangle">
+                                                    <Setter Property="Fill" Value="{DynamicResource TransparentBrush}" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Decision}" Value="Keep">
+                                                            <Setter Property="Fill" Value="{DynamicResource KeepBrush}" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding Decision}" Value="Reject">
+                                                            <Setter Property="Fill" Value="{DynamicResource RejectBrush}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Rectangle.Style>
+                                        </Rectangle>
+                                        <DockPanel Grid.Row="2" Margin="0,3,0,0">
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding QualityPercent, StringFormat={}{0}}" Style="{StaticResource BrandBadge}"
+                                                       Foreground="{DynamicResource InfoBrush}" ToolTip="Relative quality in this group (0-100)" />
+                                            <TextBlock Text="{Binding ShortTimeText}" Style="{StaticResource Muted}" FontSize="11" />
+                                        </DockPanel>
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </Border>
+                </Grid>
+
+                <GridSplitter Grid.Column="3" Width="1" Background="{DynamicResource BorderBrush}" HorizontalAlignment="Stretch" ResizeBehavior="PreviousAndNext" />
+
+                <!-- Details -->
+                <ScrollViewer Grid.Column="4" VerticalScrollBarVisibility="Auto" Padding="16,12">
+                    <StackPanel DataContext="{Binding SelectedPhoto}">
+                        <TextBlock Text="DETAILS" Style="{StaticResource BrandHeading}" />
+                        <TextBlock Text="{Binding FileName}" FontSize="15" FontWeight="SemiBold" Margin="0,10,0,0" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding FilesText}" Style="{StaticResource Muted}" />
+
+                        <!-- Decision buttons -->
+                        <UniformGrid Columns="2" Margin="0,14,0,0">
+                            <Button Content="Keep  (K)" Command="{Binding DataContext.MarkKeepCommand, RelativeSource={RelativeSource AncestorType=Window}}" Margin="0,0,4,0">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsKeep}" Value="True">
+                                                <Setter Property="Background" Value="{DynamicResource KeepBrush}" />
+                                                <Setter Property="BorderBrush" Value="{DynamicResource KeepBrush}" />
+                                                <Setter Property="Foreground" Value="{DynamicResource OnAccentForeground}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
+                            <Button Content="Reject  (X)" Command="{Binding DataContext.MarkRejectCommand, RelativeSource={RelativeSource AncestorType=Window}}" Margin="4,0,0,0">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsReject}" Value="True">
+                                                <Setter Property="Background" Value="{DynamicResource RejectBrush}" />
+                                                <Setter Property="BorderBrush" Value="{DynamicResource RejectBrush}" />
+                                                <Setter Property="Foreground" Value="{DynamicResource OnRejectForeground}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
+                        </UniformGrid>
+                        <Button Content="Clear mark  (U)" Command="{Binding DataContext.ClearMarkCommand, RelativeSource={RelativeSource AncestorType=Window}}" Margin="0,6,0,0" />
+                        <Button Content="Pin for compare  (P)" Command="{Binding DataContext.PinForCompareCommand, RelativeSource={RelativeSource AncestorType=Window}}" Margin="0,6,0,0" />
+
+                        <TextBlock Text="Quality in group" Style="{StaticResource FieldLabel}" Margin="0,16,0,1" />
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="{Binding QualityPercent}" Style="{StaticResource BrandNumber}" Foreground="{DynamicResource InfoBrush}" />
+                            <TextBlock Text="/100" Style="{StaticResource Muted}" VerticalAlignment="Bottom" Margin="4,0,0,1" />
+                        </StackPanel>
+
+                        <TextBlock Text="Taken" Style="{StaticResource FieldLabel}" />
+                        <TextBlock Text="{Binding TimeText}" Style="{StaticResource FieldValue}" />
+
+                        <TextBlock Text="Camera" Style="{StaticResource FieldLabel}" />
+                        <TextBlock Text="{Binding CameraText}" Style="{StaticResource FieldValue}" />
+                        <TextBlock Text="{Binding LensText}" TextWrapping="Wrap">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource Muted}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding LensText}" Value="{x:Null}">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+
+                        <TextBlock Text="Exposure" Style="{StaticResource FieldLabel}" />
+                        <TextBlock Text="{Binding ExposureText}" Style="{StaticResource FieldValue}" />
+
+                        <TextBlock Text="Location" Style="{StaticResource FieldLabel}" />
+                        <Button Content="{Binding LocationText}" Style="{StaticResource LinkButton}" HorizontalAlignment="Left"
+                                Command="{Binding DataContext.OpenMapCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                IsEnabled="{Binding HasLocation}" ToolTip="Open in OpenStreetMap" />
+
+                        <TextBlock Text="Size" Style="{StaticResource FieldLabel}" />
+                        <TextBlock Text="{Binding SizeText}" Style="{StaticResource FieldValue}" />
+
+                        <TextBlock Text="People" Style="{StaticResource FieldLabel}" />
+                        <TextBlock Text="{Binding FacesText}" Style="{StaticResource FieldValue}" />
+
+                        <TextBlock Text="Folder" Style="{StaticResource FieldLabel}" />
+                        <TextBlock Text="{Binding FolderPath}" Style="{StaticResource FieldValue}" />
+                        <Button Content="Show in Explorer" Command="{Binding DataContext.ShowInExplorerCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                HorizontalAlignment="Left" Margin="0,8,0,0" />
+
+                        <TextBlock Text="Keys" Style="{StaticResource FieldLabel}" Margin="0,22,0,2" />
+                        <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" FontSize="11" TextTrimming="None"
+                                   Text="← → photo   ↑ ↓ group   K keep   X / Del reject   U clear   B keep best   Enter keep this   A keep all   C compare   P pin   Z zoom   Ctrl+Del remove marked" />
+                    </StackPanel>
+                </ScrollViewer>
+            </Grid>
+
+            <!-- ================= Status bar ================= -->
+            <Border Grid.Row="2" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="14,8">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding StatusText}" Style="{StaticResource BrandBadge}" VerticalAlignment="Center" MinWidth="180" />
+                        <ProgressBar Width="200" Margin="12,0" VerticalAlignment="Center"
+                                     Value="{Binding ProgressValue}" Maximum="{Binding ProgressMax}" IsIndeterminate="{Binding ProgressIndeterminate}"
+                                     Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}" />
+                        <Button Content="Cancel" Command="{Binding CancelScanCommand}" Padding="8,2"
+                                Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="1" Text="{Binding PythonStatus}" Style="{StaticResource Muted}" FontSize="11" VerticalAlignment="Center" Margin="12,0" />
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="MARKED" Style="{StaticResource BrandBadge}" VerticalAlignment="Center" Foreground="{DynamicResource MutedForeground}" />
+                        <TextBlock Text="{Binding MarkedCount}" Style="{StaticResource BrandNumber}" Foreground="{DynamicResource RejectBrush}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                        <TextBlock Text="{Binding MarkedSizeText}" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="8,0,12,0" />
+                        <Button Content="Remove marked…" Command="{Binding DeleteMarkedCommand}" Style="{StaticResource DangerButton}"
+                                IsEnabled="{Binding HasMarked}" ToolTip="{Binding DeleteModeText}" Margin="0" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</Window>
