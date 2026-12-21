@@ -8,6 +8,8 @@
     <RootNamespace>FtpPhotoSort.App</RootNamespace>
     <AssemblyName>FtpPhotoSort</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- Main logo, resized only (16-256 px), for the .exe / taskbar icon. -->
+    <ApplicationIcon>Assets\Logos\MainLogo.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>
