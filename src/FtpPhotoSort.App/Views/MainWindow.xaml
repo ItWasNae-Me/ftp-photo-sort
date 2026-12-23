@@ -2,6 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="clr-namespace:FtpPhotoSort.App.ViewModels"
+        xmlns:views="clr-namespace:FtpPhotoSort.App.Views"
         Title="FTP Photo Sort"
         Width="1440" Height="900" MinWidth="1000" MinHeight="640"
         WindowStartupLocation="CenterScreen"
@@ -199,8 +200,9 @@
                             <Button Content="Keep this, reject rest  (Enter)" Command="{Binding KeepThisRejectRestCommand}" />
                             <Button Content="Keep all  (A)" Command="{Binding KeepAllCommand}" />
                             <Button Content="Reset group" Command="{Binding ResetGroupCommand}" />
+                            <Button Content="Undo  (Ctrl+Z)" Command="{Binding UndoCommand}" ToolTip="Take back the last mark" />
                             <ToggleButton Content="Compare  (C)" IsChecked="{Binding IsCompareMode}" />
-                            <ToggleButton Content="Zoom  (Z)" IsChecked="{Binding IsZoomed}" ToolTip="View at full preview size. Click the photo to zoom to a spot." />
+                            <ToggleButton Content="Zoom  (Z)" IsChecked="{Binding IsZoomed}" ToolTip="View at 100%. Click the photo to zoom to a spot, then drag to move. In Compare both photos move together." />
                         </WrapPanel>
                     </Border>
 
@@ -216,10 +218,7 @@
                                 </Style.Triggers>
                             </Style>
                         </Grid.Style>
-                        <ScrollViewer x:Name="PreviewScroller" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Disabled">
-                            <Image x:Name="PreviewImage" Source="{Binding PreviewImage}" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"
-                                   MouseLeftButtonDown="Preview_MouseLeftButtonDown" />
-                        </ScrollViewer>
+                        <views:ZoomPane Source="{Binding PreviewImage}" IsZoomed="{Binding IsZoomed}" Center="{Binding ZoomCenter}" />
                         <ContentControl Content="{Binding SelectedPhoto}" ContentTemplate="{StaticResource PhotoBadges}" HorizontalAlignment="Left" VerticalAlignment="Top" />
                         <TextBlock Text="LOADING" Style="{StaticResource BrandBadge}" Foreground="{DynamicResource MutedForeground}"
                                    HorizontalAlignment="Center" VerticalAlignment="Center"
@@ -238,7 +237,7 @@
                                 <Run Text="Pinned (P): " /><Run Text="{Binding ComparePhoto.FileName, Mode=OneWay}" />
                             </TextBlock>
                             <Grid>
-                                <Image Source="{Binding CompareImage}" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
+                                <views:ZoomPane Source="{Binding CompareImage}" IsZoomed="{Binding IsZoomed}" Center="{Binding ZoomCenter}" />
                                 <ContentControl Content="{Binding ComparePhoto}" ContentTemplate="{StaticResource PhotoBadges}" HorizontalAlignment="Left" VerticalAlignment="Top" />
                             </Grid>
                         </DockPanel>
@@ -248,11 +247,18 @@
                                 <Run Text="Current: " /><Run Text="{Binding SelectedPhoto.FileName, Mode=OneWay}" />
                             </TextBlock>
                             <Grid>
-                                <Image Source="{Binding PreviewImage}" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
+                                <views:ZoomPane Source="{Binding PreviewImage}" IsZoomed="{Binding IsZoomed}" Center="{Binding ZoomCenter}" />
                                 <ContentControl Content="{Binding SelectedPhoto}" ContentTemplate="{StaticResource PhotoBadges}" HorizontalAlignment="Left" VerticalAlignment="Top" />
                             </Grid>
                         </DockPanel>
                     </Grid>
+
+                    <!-- Whether the photo is really at 100% yet -->
+                    <Border Grid.Row="1" Margin="20,20,20,44" Padding="8,4" HorizontalAlignment="Right" VerticalAlignment="Bottom" IsHitTestVisible="False"
+                            Background="{DynamicResource WindowBackground}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                            Visibility="{Binding IsZoomed, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Text="{Binding ZoomText}" Style="{StaticResource BrandBadge}" />
+                    </Border>
 
                     <!-- Filmstrip of the current group -->
                     <Border Grid.Row="2" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Height="168">
@@ -394,7 +400,7 @@
 
                         <TextBlock Text="Keys" Style="{StaticResource FieldLabel}" Margin="0,22,0,2" />
                         <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" FontSize="11" TextTrimming="None"
-                                   Text="← → photo   ↑ ↓ group   K keep   X / Del reject   U clear   B keep best   Enter keep this   A keep all   C compare   P pin   Z zoom   Ctrl+Del remove marked" />
+                                   Text="← → photo   ↑ ↓ group   K keep   X / Del reject   U clear   Ctrl+Z undo   B keep best   Enter keep this   A keep all   C compare   P pin   Z zoom   Ctrl+Del remove marked" />
                     </StackPanel>
                 </ScrollViewer>
             </Grid>

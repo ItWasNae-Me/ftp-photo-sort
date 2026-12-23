@@ -7,7 +7,7 @@ using FtpPhotoSort.Core;
 
 namespace FtpPhotoSort.App.ViewModels;
 
-public enum Decision { Undecided, Keep, Reject }
+
 
 public sealed partial class PhotoViewModel : ObservableObject
 {
@@ -57,7 +57,7 @@ public sealed partial class PhotoViewModel : ObservableObject
         await ThumbnailGate.WaitAsync();
         try
         {
-            var bmp = await Task.Run(() => _loader.Load(Model.PrimaryPath, ThumbnailSize));
+            var bmp = await Task.Run(() => _loader.Load(Model.PrimaryPath, ThumbnailSize)?.Bitmap);
             _thumbnail = bmp;
             OnPropertyChanged(nameof(Thumbnail));
         }
