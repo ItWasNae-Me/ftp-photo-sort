@@ -321,3 +321,137 @@ public class PythonAnalyserTests
         }
     }
 }
+
+public sealed class DecisionTests : IDisposable
+{
+    private static readonly DateTime Taken = new(2026, 7, 12, 10, 15, 0);
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "ftp-marks-" + Guid.NewGuid().ToString("N"));
+    private string File1 => Path.Combine(_dir, "decisions.json");
+
+    public DecisionTests() => Directory.CreateDirectory(_dir);
+    public void Dispose() => Directory.Delete(_dir, recursive: true);
+
+    private DecisionStore Open()
+    {
+        var store = new DecisionStore(File1);
+        Assert.True(store.Sync());
+        return store;
+    }
+
+    [Fact]
+    public void MarksSurviveARestart()
+    {
+        var a = Make.Photo("a", Taken, null);
+        var b = Make.Photo("b", Taken, null);
+        var store = Open();
+        store.Set(a, Decision.Keep);
+        store.Set(b, Decision.Reject);
+        Assert.True(store.Sync());
+
+        var next = Open();
+        Assert.Equal(Decision.Keep, next.Get(a));
+        Assert.Equal(Decision.Reject, next.Get(b));
+
+        next.Set(b, Decision.Undecided);
+        next.Sync();
+        Assert.Equal(Decision.Undecided, Open().Get(b));
+    }
+
+    [Fact]
+    public void ADifferentPhotoWithTheSameNameIsNotMarked()
+    {
+        var store = Open();
+        store.Set(Make.Photo("DSC_0001", Taken, null), Decision.Reject);
+        Assert.Equal(Decision.Undecided, store.Get(Make.Photo("DSC_0001", Taken.AddDays(1), null)));
+        Assert.Equal(Decision.Undecided, store.Get(Make.Photo("DSC_0001", null, null)));
+
+        // Without a capture time, the file must be unchanged.
+        store.Set(Make.Photo("scan", null, null), Decision.Reject);
+        Assert.Equal(Decision.Reject, store.Get(Make.Photo("scan", null, null)));
+        var replaced = new PhotoItem("C:/photos/scan.jpg", Array.Empty<string>(), 999, new DateTime(2026, 1, 1));
+        Assert.Equal(Decision.Undecided, store.Get(replaced));
+    }
+
+    [Fact]
+    public void TwoWindowsDoNotLoseEachOthersMarks()
+    {
+        var a = Make.Photo("a", Taken, null);
+        var b = Make.Photo("b", Taken, null);
+        DecisionStore one = Open(), two = Open();
+        one.Set(a, Decision.Keep);
+        two.Set(b, Decision.Reject);
+        Assert.True(one.Sync());
+        Assert.True(two.Sync());
+
+        var next = Open();
+        Assert.Equal(Decision.Keep, next.Get(a));
+        Assert.Equal(Decision.Reject, next.Get(b));
+    }
+
+    [Fact]
+    public void ADamagedFileIsPutAsideAndANewerOneIsLeftAlone()
+    {
+        File.WriteAllText(File1, "{ not json");
+        var store = Open();
+        store.Set(Make.Photo("a", Taken, null), Decision.Keep);
+        Assert.True(store.Sync());
+        Assert.Equal("{ not json", File.ReadAllText(File1 + ".damaged"));
+
+        const string newer = "{\"Version\":99,\"Entries\":{}}";
+        File.WriteAllText(File1, newer);
+        store.Set(Make.Photo("b", Taken, null), Decision.Keep);
+        Assert.False(store.Sync());
+        Assert.Equal(newer, File.ReadAllText(File1));
+        Assert.Equal(Decision.Keep, store.Get(Make.Photo("b", Taken, null)));
+    }
+
+    [Fact]
+    public void UndoTakesBackWholeActionsAndSkipsRemovedPhotos()
+    {
+        var history = new DecisionHistory();
+        history.Record(new DecisionHistory.Change[] { new("a", Decision.Undecided), new("b", Decision.Keep) });
+        history.Record(new DecisionHistory.Change[] { new("gone", Decision.Undecided) });
+        history.Record(Array.Empty<DecisionHistory.Change>());
+
+        var undone = history.Undo(p => p != "gone");
+        Assert.Equal(new DecisionHistory.Change[] { new("a", Decision.Undecided), new("b", Decision.Keep) }, undone);
+        Assert.False(history.CanUndo);
+        Assert.Empty(history.Undo(_ => true));
+    }
+}
+
+public class ColourProfileTests
+{
+    [Theory]
+    // Adobe RGB values and the sRGB they stand for (BGR order in memory).
+    [InlineData(255, 255, 255, 255, 255, 255)]
+    [InlineData(0, 0, 0, 0, 0, 0)]
+    [InlineData(128, 128, 128, 128, 128, 128)]
+    [InlineData(219, 0, 0, 255, 0, 0)]
+    public void AdobeRgbBecomesSrgb(byte r, byte g, byte b, int er, int eg, int eb)
+    {
+        var px = new byte[] { b, g, r, 255 };
+        ColourProfiles.AdobeRgbToSrgb(px, 1, 1);
+        Assert.InRange(px[2], er - 2, er + 2);
+        Assert.InRange(px[1], eg - 2, eg + 2);
+        Assert.InRange(px[0], eb - 2, eb + 2);
+    }
+
+    [Fact]
+    public void SpotsAdobeRgbThatIsOnlyMentionedInExif()
+    {
+        // An 8x8 JPEG whose EXIF interoperability index is "R03", with no ICC profile.
+        const string jpeg = "/9j/4AAQSkZJRgABAQAAAQABAAD/4QBeRXhpZgAATU0AKgAAAAgAAgEPAAIAAAACUwAAAIdpAAQAAAABAAAAJgAAAAAAAaAFAAQAAAABAAAAOAAAAAAAAgABAAIAAAAEUjAzAAACAAcAAAAEMDEwMAAAAAD/2wBDABsSFBcUERsXFhceHBsgKEIrKCUlKFE6PTBCYFVlZF9VXVtqeJmBanGQc1tdhbWGkJ6jq62rZ4C8ybqmx5moq6T/2wBDARweHigjKE4rK06kbl1upKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKT/wAARCAAIAAgDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwCvRRRXOeof/9k=";
+        var path = Path.Combine(Path.GetTempPath(), $"ftp-{Guid.NewGuid():N}.jpg");
+        File.WriteAllBytes(path, Convert.FromBase64String(jpeg));
+        try
+        {
+            Assert.True(ColourProfiles.IsUntaggedAdobeRgb(path));
+            Assert.False(ColourProfiles.IsUntaggedAdobeRgb(path + ".missing.jpg"));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+}

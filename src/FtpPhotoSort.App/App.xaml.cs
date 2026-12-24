@@ -6,6 +6,7 @@ using System.Windows.Threading;
 using FtpPhotoSort.App.Services;
 using FtpPhotoSort.App.ViewModels;
 using FtpPhotoSort.App.Views;
+using FtpPhotoSort.Core;
 
 namespace FtpPhotoSort.App;
 
@@ -18,22 +19,23 @@ public partial class App : Application
         base.OnStartup(e);
         DispatcherUnhandledException += OnUnhandledException;
 
-        var vm = new MainViewModel();
-
-        // FtpPhotoSort.exe --screenshots <photo folder> <output folder>
-        // Loads the folder, saves light/dark screenshots and exits. Used by CI as a UI smoke test.
+        // FtpPhotoSort.exe --screenshots <photo folder> <output folder> [check photos folder]
+        // Loads the folder, saves light/dark screenshots, runs the checks in SmokeChecks and exits. Used by CI as a UI smoke test.
         if (e.Args.Length >= 3 && e.Args[0] == "--screenshots")
         {
             _screenshotDir = Path.GetFullPath(e.Args[2]);
             Directory.CreateDirectory(_screenshotDir);
             ThemeService.Apply(ThemeMode.Light);
-            var shotWindow = new MainWindow(vm) { Width = 1440, Height = 900 };
+            // Marks go to a throwaway file, not the user's own.
+            var shotVm = new MainViewModel(new DecisionStore(Path.Combine(Path.GetTempPath(), $"ftp-shots-{Guid.NewGuid():N}.json")));
+            var shotWindow = new MainWindow(shotVm) { Width = 1440, Height = 900 };
             MainWindow = shotWindow;
             shotWindow.Show();
-            _ = RunScreenshotsAsync(shotWindow, vm, Path.GetFullPath(e.Args[1]), _screenshotDir);
+            _ = RunScreenshotsAsync(shotWindow, shotVm, Path.GetFullPath(e.Args[1]), _screenshotDir, e.Args.ElementAtOrDefault(3));
             return;
         }
 
+        var vm = new MainViewModel();
         ThemeService.Apply(vm.Settings.Theme);
         var window = new MainWindow(vm);
         MainWindow = window;
@@ -44,7 +46,7 @@ public partial class App : Application
         if (folder is not null) _ = vm.ScanAsync(folder);
     }
 
-    private async Task RunScreenshotsAsync(Window window, MainViewModel vm, string photos, string output)
+    private async Task RunScreenshotsAsync(Window window, MainViewModel vm, string photos, string output, string? checks)
     {
         try
         {
@@ -69,8 +71,29 @@ public partial class App : Application
             await Settle(1500);
             Render(window, Path.Combine(output, "5-compare-light.png"));
 
+            var results = "";
+            if (checks is not null)
+            {
+                results = " checks: " + string.Join("; ",
+                    SmokeChecks.Colours(Path.Combine(checks, "colour")),
+                    SmokeChecks.Zoom(Path.Combine(checks, "zoom")),
+                    await SmokeChecks.MarksAsync(photos, Path.Combine(output, "marks", "decisions.json")));
+
+                // Two 24-megapixel photos side by side at 100%, looking at the same spot.
+                vm.IsCompareMode = false;
+                await vm.ScanAsync(Path.Combine(checks, "zoom"));
+                vm.IsCompareMode = true;
+                vm.NextPhotoCommand.Execute(null);
+                vm.ZoomCenter = new Point(0.52, 0.5);
+                vm.IsZoomed = true;
+                await Settle(6000);
+                Render(window, Path.Combine(output, "6-zoom-light.png"));
+                if (vm.PreviewImage is not { IsFullSize: true } || vm.CompareImage is not { IsFullSize: true } || vm.ZoomText != "100%")
+                    throw new InvalidOperationException($"Compare is not at 100%: {vm.ZoomText}");
+            }
+
             File.WriteAllText(Path.Combine(output, "summary.txt"),
-                $"photos={vm.PhotoCount} groups={vm.GroupCount} marked={vm.MarkedCount} fonts={DescribeBrandFont()}");
+                $"photos={vm.PhotoCount} groups={vm.GroupCount} marked={vm.MarkedCount} fonts={DescribeBrandFont()}{results}");
             Shutdown(0);
         }
         catch (Exception ex)

@@ -18,6 +18,11 @@ These screenshots are made by CI on Windows using the 18 synthetic test photos f
    - Moments are then gathered into **events** (an outing or shoot), split by gaps over 90 minutes or a jump of more than 1 km.
 3. Each group gets a **suggested keeper** (the BEST badge), ranked by sharpness (variance of the Laplacian), exposure (clipped highlights and shadows) and resolution. With the optional Python helper it also checks **faces, open eyes and face sharpness**.
 4. You mark photos **Keep** or **Reject**, then **Remove marked…** sends them to the **Recycle Bin** (or a `_Rejected` folder). Nothing is ever deleted permanently.
+5. **Marks are saved as you go**, so you can close the app and carry on later from the first group you haven't decided. **Undo** takes back marks one action at a time. To get back photos you've already removed, restore them from the Recycle Bin or `_Rejected`.
+
+**Zoom is true 100%**: one photo pixel per screen pixel, from the full-size file. Click a spot to zoom, then drag or use the mouse wheel to move. In Compare, both photos move together.
+
+**Colours are matched** from each photo's own colour space (Adobe RGB, Display P3 and so on) to sRGB. That includes camera JPEGs that only mention Adobe RGB in their EXIF.
 
 RAW + JPEG pairs and sidecars that share a name (`IMG_0001.CR3`, `IMG_0001.JPG`, `IMG_0001.xmp`) are treated as **one photo** and kept or removed together.
 
@@ -30,12 +35,13 @@ RAW + JPEG pairs and sidecars that share a name (`IMG_0001.CR3`, `IMG_0001.JPG`,
 | K | Keep |
 | X or Del | Reject |
 | U | Clear mark |
+| Ctrl+Z | Undo the last mark, or group of marks |
 | B | Keep the suggested best and reject the rest, then go to the next group |
 | Enter | Keep this photo and reject the rest, then go to the next group |
 | A | Keep the whole group |
 | C | Compare side by side (pinned vs current) |
 | P | Pin the current photo for comparing |
-| Z or click | Zoom |
+| Z or click | Zoom to 100% (drag to move) |
 | Ctrl+Del | Remove all marked photos |
 | Ctrl+O / F5 / Ctrl+T | Open folder / rescan / switch light and dark |
 

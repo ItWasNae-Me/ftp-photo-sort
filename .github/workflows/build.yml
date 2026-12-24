@@ -30,14 +30,15 @@ jobs:
 
       - name: Make sample photos
         run: |
-          python -m pip install --quiet pillow
+          python -m pip install --quiet pillow numpy
           python tools/make_sample_photos.py "$env:RUNNER_TEMP\samples"
+          python tools/make_check_photos.py "$env:RUNNER_TEMP\checks"
 
-      - name: UI smoke test (light + dark screenshots)
+      - name: UI smoke test (screenshots, colours, zoom, saved marks)
         shell: pwsh
         run: |
           $out = "$env:RUNNER_TEMP\screenshots"
-          $p = Start-Process -FilePath publish\FtpPhotoSort.exe -ArgumentList '--screenshots', "$env:RUNNER_TEMP\samples", $out -PassThru
+          $p = Start-Process -FilePath publish\FtpPhotoSort.exe -ArgumentList '--screenshots', "$env:RUNNER_TEMP\samples", $out, "$env:RUNNER_TEMP\checks" -PassThru
           if (-not $p.WaitForExit(180000)) { $p.Kill(); Write-Output "::error::App did not finish within 3 minutes"; exit 1 }
           if (Test-Path "$out\error.txt") {
             $err = (Get-Content "$out\error.txt" -Raw) -replace "`r?`n", '%0A'
