@@ -1,0 +1,108 @@
+<!-- Text styles and small tweaks, matching Themes/Styles.xaml in the Windows app. -->
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Style Selector="Window">
+        <Setter Property="Background" Value="{DynamicResource WindowBackground}" />
+        <Setter Property="Foreground" Value="{DynamicResource WindowForeground}" />
+        <Setter Property="FontFamily" Value="{StaticResource BodyFont}" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="Icon" Value="/Assets/Logos/ftp-photo-sort.png" />
+    </Style>
+
+    <!-- ===== Text ===== -->
+    <Style Selector="TextBlock.brand">
+        <Setter Property="FontFamily" Value="{StaticResource BrandFont}" />
+        <Setter Property="Foreground" Value="{DynamicResource WindowForeground}" />
+    </Style>
+    <Style Selector="TextBlock.title"><Setter Property="FontSize" Value="20" /></Style>
+    <Style Selector="TextBlock.heading"><Setter Property="FontSize" Value="13" /></Style>
+    <Style Selector="TextBlock.number"><Setter Property="FontSize" Value="15" /></Style>
+    <Style Selector="TextBlock.badge"><Setter Property="FontSize" Value="10" /></Style>
+    <Style Selector="TextBlock.muted">
+        <Setter Property="Foreground" Value="{DynamicResource MutedForeground}" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <Style Selector="TextBlock.small"><Setter Property="FontSize" Value="11" /></Style>
+    <Style Selector="TextBlock.label">
+        <Setter Property="Foreground" Value="{DynamicResource MutedForeground}" />
+        <Setter Property="FontSize" Value="11" />
+        <Setter Property="Margin" Value="0,10,0,1" />
+    </Style>
+    <Style Selector="TextBlock.value"><Setter Property="TextWrapping" Value="Wrap" /></Style>
+
+    <Style Selector="TextBlock.accent"><Setter Property="Foreground" Value="{DynamicResource AccentBrush}" /></Style>
+    <Style Selector="TextBlock.onAccent"><Setter Property="Foreground" Value="{DynamicResource OnAccentForeground}" /></Style>
+    <Style Selector="TextBlock.onReject"><Setter Property="Foreground" Value="{DynamicResource OnRejectForeground}" /></Style>
+    <Style Selector="TextBlock.info"><Setter Property="Foreground" Value="{DynamicResource InfoBrush}" /></Style>
+    <Style Selector="TextBlock.reject"><Setter Property="Foreground" Value="{DynamicResource RejectBrush}" /></Style>
+    <Style Selector="TextBlock.quiet"><Setter Property="Foreground" Value="{DynamicResource MutedForeground}" /></Style>
+
+
+    <!-- ===== Selected row gets a green bar on the left, echoing the logo's side bars ===== -->
+    <Style Selector="ListBox.groups Rectangle.bar">
+        <Setter Property="Fill" Value="{DynamicResource AccentBrush}" />
+        <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="ListBox.groups ListBoxItem:selected Rectangle.bar"><Setter Property="IsVisible" Value="True" /></Style>
+    <Style Selector="ListBox.groups Border.row"><Setter Property="BorderBrush" Value="Transparent" /></Style>
+    <Style Selector="ListBox.groups Border.row:pointerover"><Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" /></Style>
+    <Style Selector="ListBox.groups ListBoxItem:selected Border.row"><Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" /></Style>
+
+    <!-- ===== Keep / Reject ===== -->
+    <Style Selector="Rectangle.decision.keep"><Setter Property="Fill" Value="{DynamicResource KeepBrush}" /></Style>
+    <Style Selector="Rectangle.decision.reject"><Setter Property="Fill" Value="{DynamicResource RejectBrush}" /></Style>
+    <Style Selector="Button.keep">
+        <Setter Property="Background" Value="{DynamicResource KeepBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource KeepBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource OnAccentForeground}" />
+    </Style>
+    <Style Selector="Button.reject">
+        <Setter Property="Background" Value="{DynamicResource RejectBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource RejectBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource OnRejectForeground}" />
+    </Style>
+
+    <!-- ===== Built-in templates, recoloured ===== -->
+    <Style Selector="ListBox">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="FocusAdorner" Value="{x:Null}" />
+    </Style>
+    <Style Selector="ListBoxItem"><Setter Property="FocusAdorner" Value="{x:Null}" /></Style>
+    <Style Selector="Button, ToggleButton, CheckBox, RadioButton, Slider"><Setter Property="FocusAdorner" Value="{x:Null}" /></Style>
+    <Style Selector="GridSplitter">
+        <Setter Property="Background" Value="{DynamicResource BorderBrush}" />
+        <Setter Property="MinWidth" Value="0" />
+    </Style>
+    <Style Selector="ProgressBar">
+        <Setter Property="Height" Value="6" />
+        <Setter Property="MinHeight" Value="6" />
+        <Setter Property="CornerRadius" Value="0" />
+        <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="ToolTip">
+        <Setter Property="Background" Value="{DynamicResource WindowBackground}" />
+        <Setter Property="Foreground" Value="{DynamicResource WindowForeground}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+    </Style>
+    <Style Selector="TextBox">
+        <Setter Property="Foreground" Value="{DynamicResource WindowForeground}" />
+        <Setter Property="CaretBrush" Value="{DynamicResource WindowForeground}" />
+        <Setter Property="SelectionBrush" Value="{DynamicResource AccentBrush}" />
+        <Setter Property="Padding" Value="6,4" />
+        <Setter Property="MinHeight" Value="0" />
+        <Style Selector="^ /template/ Border#PART_BorderElement">
+            <Setter Property="Background" Value="{DynamicResource WindowBackground}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="3" />
+        </Style>
+        <Style Selector="^:focus /template/ Border#PART_BorderElement">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+    </Style>
+</Styles>

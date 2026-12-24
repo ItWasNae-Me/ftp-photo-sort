@@ -1,7 +1,8 @@
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
-using FtpPhotoSort.App.Services;
+using System.Windows.Media.Imaging;
+using FtpPhotoSort.Shared;
 
 namespace FtpPhotoSort.App.Views;
 
@@ -23,7 +24,7 @@ public sealed class ZoomPane : FrameworkElement
             (d, e) => ((ZoomPane)d).Cursor = (bool)e.NewValue ? Cursors.ScrollAll : Cursors.Hand));
 
     public static readonly DependencyProperty CenterProperty = DependencyProperty.Register(
-        nameof(Center), typeof(Point), typeof(ZoomPane), new FrameworkPropertyMetadata(new Point(0.5, 0.5), TwoWay));
+        nameof(Center), typeof(ZoomPoint), typeof(ZoomPane), new FrameworkPropertyMetadata(ZoomPoint.Middle, TwoWay));
 
     private Point? _pressed;
     private Point _last;
@@ -40,51 +41,25 @@ public sealed class ZoomPane : FrameworkElement
     public bool IsZoomed { get => (bool)GetValue(IsZoomedProperty); set => SetValue(IsZoomedProperty, value); }
 
     /// <summary>The spot in the middle of the pane when zoomed, as a fraction of the photo (0..1 each way).</summary>
-    public Point Center { get => (Point)GetValue(CenterProperty); set => SetValue(CenterProperty, value); }
+    public ZoomPoint Center { get => (ZoomPoint)GetValue(CenterProperty); set => SetValue(CenterProperty, value); }
 
     protected override void OnRender(DrawingContext dc)
     {
         // An invisible background so clicks beside the photo are still received.
         dc.DrawRectangle(Brushes.Transparent, null, new Rect(RenderSize));
-        if (Source is { } source && ImageRect() is { IsEmpty: false } rect) dc.DrawImage(source.Bitmap, rect);
+        if (Source is { } source && ImageRect() is { } r) dc.DrawImage((BitmapSource)source.Bitmap, new Rect(r.X, r.Y, r.Width, r.Height));
     }
 
-    /// <summary>Where the whole photo sits relative to the pane (larger than the pane when zoomed).</summary>
-    private Rect ImageRect()
+    private ZoomRect? ImageRect()
     {
-        if (Source is not { } s || ActualWidth <= 0 || ActualHeight <= 0) return Rect.Empty;
-        if (!IsZoomed)
-        {
-            double scale = Math.Min(ActualWidth / s.FullWidth, ActualHeight / s.FullHeight);
-            double fw = s.FullWidth * scale, fh = s.FullHeight * scale;
-            return new Rect((ActualWidth - fw) / 2, (ActualHeight - fh) / 2, fw, fh);
-        }
-
         var dpi = VisualTreeHelper.GetDpi(this);
-        double w = s.FullWidth / dpi.DpiScaleX, h = s.FullHeight / dpi.DpiScaleY;
-        return new Rect(Offset(Center.X, w, ActualWidth, dpi.DpiScaleX), Offset(Center.Y, h, ActualHeight, dpi.DpiScaleY), w, h);
-    }
-
-    private static double Offset(double center, double size, double pane, double dpiScale)
-    {
-        double offset = size <= pane ? (pane - size) / 2 : Math.Clamp(pane / 2 - center * size, pane - size, 0);
-        return Math.Round(offset * dpiScale) / dpiScale; // whole screen pixels, otherwise 100% would look soft
+        return ZoomMath.ImageRect(Source, ActualWidth, ActualHeight, IsZoomed, Center, dpi.DpiScaleX, dpi.DpiScaleY);
     }
 
     private void Pan(Vector delta)
     {
-        var rect = ImageRect();
-        if (rect.IsEmpty) return;
-        SetCurrentValue(CenterProperty, new Point(
-            Clamp(Center.X, delta.X, rect.Width, ActualWidth),
-            Clamp(Center.Y, delta.Y, rect.Height, ActualHeight)));
-
-        static double Clamp(double center, double delta, double size, double pane)
-        {
-            if (size <= pane) return center;
-            double half = pane / 2 / size;
-            return Math.Clamp(Math.Clamp(center, half, 1 - half) - delta / size, half, 1 - half);
-        }
+        if (ImageRect() is { } rect)
+            SetCurrentValue(CenterProperty, ZoomMath.Pan(Center, rect, delta.X, delta.Y, ActualWidth, ActualHeight));
     }
 
     protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
@@ -116,11 +91,10 @@ public sealed class ZoomPane : FrameworkElement
         ReleaseMouseCapture();
         if (!click) return;
 
-        if (!IsZoomed && ImageRect() is { IsEmpty: false } rect)
+        if (!IsZoomed && ImageRect() is { } rect)
         {
             var p = e.GetPosition(this);
-            SetCurrentValue(CenterProperty, new Point(
-                Math.Clamp((p.X - rect.X) / rect.Width, 0, 1), Math.Clamp((p.Y - rect.Y) / rect.Height, 0, 1)));
+            SetCurrentValue(CenterProperty, ZoomMath.SpotAt(rect, p.X, p.Y));
         }
         SetCurrentValue(IsZoomedProperty, !IsZoomed);
         e.Handled = true;

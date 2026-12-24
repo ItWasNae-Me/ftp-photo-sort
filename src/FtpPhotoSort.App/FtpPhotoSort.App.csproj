@@ -13,11 +13,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.3.2" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <ProjectReference Include="..\FtpPhotoSort.Core\FtpPhotoSort.Core.csproj" />
+    <ProjectReference Include="..\FtpPhotoSort.Shared\FtpPhotoSort.Shared.csproj" />
   </ItemGroup>
 
   <ItemGroup>

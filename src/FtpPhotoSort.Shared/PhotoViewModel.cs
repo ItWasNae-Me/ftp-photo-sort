@@ -1,12 +1,8 @@
 using System.Globalization;
-using System.IO;
-using System.Windows.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
-using FtpPhotoSort.App.Services;
 using FtpPhotoSort.Core;
 
-namespace FtpPhotoSort.App.ViewModels;
-
+namespace FtpPhotoSort.Shared;
 
 
 public sealed partial class PhotoViewModel : ObservableObject
@@ -14,10 +10,10 @@ public sealed partial class PhotoViewModel : ObservableObject
     public const int ThumbnailSize = 200;
     private static readonly SemaphoreSlim ThumbnailGate = new(Math.Max(2, Environment.ProcessorCount / 2));
 
-    private readonly WicImageLoader _loader;
+    private readonly IPhotoLoader _loader;
     private bool _thumbnailRequested;
 
-    public PhotoViewModel(PhotoItem model, WicImageLoader loader)
+    public PhotoViewModel(PhotoItem model, IPhotoLoader loader)
     {
         Model = model;
         _loader = loader;
@@ -36,10 +32,10 @@ public sealed partial class PhotoViewModel : ObservableObject
     public bool IsReject => Decision == Decision.Reject;
     public string DecisionText => Decision switch { Decision.Keep => "KEEP", Decision.Reject => "REJECT", _ => "" };
 
-    private BitmapSource? _thumbnail;
+    private object? _thumbnail;
 
     /// <summary>Loaded lazily the first time the UI asks for it (only visible items, thanks to virtualisation).</summary>
-    public BitmapSource? Thumbnail
+    public object? Thumbnail
     {
         get
         {

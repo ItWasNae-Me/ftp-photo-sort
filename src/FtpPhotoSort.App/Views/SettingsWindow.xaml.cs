@@ -1,7 +1,6 @@
-using System.IO;
 using System.Windows;
 using FtpPhotoSort.App.Services;
-using FtpPhotoSort.Core;
+using FtpPhotoSort.Shared;
 
 namespace FtpPhotoSort.App.Views;
 
@@ -57,11 +56,6 @@ public partial class SettingsWindow : Window
     private async void TestPython_Click(object sender, RoutedEventArgs e)
     {
         PythonStatusText.Text = "Checking…";
-        var script = Path.Combine(AppContext.BaseDirectory, "python", "ftp_analyse.py");
-        var path = string.IsNullOrWhiteSpace(PythonPathBox.Text) ? null : PythonPathBox.Text.Trim();
-        var (analyser, message) = await PythonAnalyser.CreateAsync(script, path);
-        PythonStatusText.Text = analyser is null
-            ? "Not ready: " + message
-            : $"Ready ({analyser.Description}): {message}";
+        PythonStatusText.Text = await PythonHelper.TestAsync(PythonPathBox.Text);
     }
 }

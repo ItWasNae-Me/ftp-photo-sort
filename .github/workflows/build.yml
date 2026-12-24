@@ -6,11 +6,16 @@ on:
     branches: [main]
   workflow_dispatch:
 
+# The Windows and Linux apps are built and checked together. A release needs both to pass.
+env:
+  VERSION: 1.0.${{ github.run_number }}
+  AVALONIA_TELEMETRY_OPTOUT: "1"
+
 jobs:
   windows:
     runs-on: windows-latest
     permissions:
-      contents: write   # used by the release step and the manual "refresh screenshots" step below
+      contents: write   # used by the manual "refresh screenshots" step below
     steps:
       - uses: actions/checkout@v4
 
@@ -26,15 +31,15 @@ jobs:
         run: dotnet test tests/FtpPhotoSort.Core.Tests -c Release
 
       - name: Publish app (self-contained, win-x64)
-        run: dotnet publish src/FtpPhotoSort.App -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -p:Version=1.0.${{ github.run_number }} -o publish
+        run: dotnet publish src/FtpPhotoSort.App -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -p:Version=${{ env.VERSION }} -o publish
 
       - name: Make sample photos
         run: |
-          python -m pip install --quiet pillow numpy
+          python -m pip install --quiet pillow numpy pillow-heif tifffile imagecodecs
           python tools/make_sample_photos.py "$env:RUNNER_TEMP\samples"
           python tools/make_check_photos.py "$env:RUNNER_TEMP\checks"
 
-      - name: UI smoke test (screenshots, colours, zoom, saved marks)
+      - name: UI smoke test (screenshots, colours, formats, zoom, saved marks, removing)
         shell: pwsh
         run: |
           $out = "$env:RUNNER_TEMP\screenshots"
@@ -64,21 +69,6 @@ jobs:
           name: FtpPhotoSort-win-x64
           path: publish
 
-      # Every push to main (that is, every merged pull request) becomes a numbered GitHub Release with the zip attached.
-      - name: Publish GitHub Release
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          $version = "1.0.${{ github.run_number }}"
-          $tag = "v$version"
-          $zip = "FtpPhotoSort-$version-win-x64.zip"
-          Compress-Archive -Path publish\* -DestinationPath $zip
-          $notes = "Ready-to-run build of ${{ github.sha }}.`n`nDownload **$zip**, unzip it anywhere and run **FtpPhotoSort.exe**. Nothing needs installing."
-          gh release create $tag $zip --target "${{ github.sha }}" --title "FTP Photo Sort $version" --notes $notes --latest
-          Write-Output "::notice title=Release::Published $tag"
-
       # Run the workflow manually (Actions > Build > Run workflow) to refresh docs/screenshots on that branch.
       - name: Commit screenshots to docs/screenshots
         if: github.event_name == 'workflow_dispatch'
@@ -94,3 +84,96 @@ jobs:
             git commit -m "Update app screenshots"
             git push origin "HEAD:$env:GITHUB_REF_NAME"
           }
+
+  linux:
+    runs-on: ubuntu-22.04   # the oldest available, so the check covers older desktops too
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Test engine
+        run: dotnet test tests/FtpPhotoSort.Core.Tests -c Release
+
+      - name: Publish app (self-contained, linux-x64)
+        run: dotnet publish src/FtpPhotoSort.Linux -c Release -r linux-x64 --self-contained true -p:Version=$VERSION -o publish/FtpPhotoSort
+
+      - name: Make sample photos
+        run: |
+          python -m pip install --quiet pillow numpy pillow-heif tifffile imagecodecs
+          python tools/make_sample_photos.py "$RUNNER_TEMP/samples"
+          python tools/make_check_photos.py "$RUNNER_TEMP/checks"
+
+      - name: UI smoke test (the same one as on Windows)
+        run: |
+          out="$RUNNER_TEMP/screenshots"
+          code=0
+          timeout 180 xvfb-run -a -s "-screen 0 1600x1000x24" publish/FtpPhotoSort/FtpPhotoSort --screenshots "$RUNNER_TEMP/samples" "$out" "$RUNNER_TEMP/checks" || code=$?
+          if [ -f "$out/error.txt" ]; then
+            echo "::error title=Linux UI smoke test failed::$(sed ':a;N;$!ba;s/\n/%0A/g' "$out/error.txt")"
+            exit 1
+          fi
+          if [ "$code" -ne 0 ]; then echo "::error::App exited with code $code (124 means it did not finish within 3 minutes)"; exit 1; fi
+          echo "::notice title=Linux UI smoke test::$(cat "$out/summary.txt")"
+
+      # A .tar.gz keeps the file permissions, which a plain artifact upload would lose.
+      - name: Pack app
+        run: tar -czf "FtpPhotoSort-$VERSION-linux-x64.tar.gz" -C publish FtpPhotoSort
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots-linux
+          path: ${{ runner.temp }}/screenshots
+          if-no-files-found: ignore
+
+      - name: Upload app
+        uses: actions/upload-artifact@v4
+        with:
+          name: FtpPhotoSort-linux-x64
+          path: FtpPhotoSort-*-linux-x64.tar.gz
+
+  # Every push to main (that is, every merged pull request) becomes a numbered GitHub Release with both downloads attached.
+  release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [windows, linux]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: FtpPhotoSort-win-x64
+          path: windows
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: FtpPhotoSort-linux-x64
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          zip="FtpPhotoSort-$VERSION-win-x64.zip"
+          tgz="FtpPhotoSort-$VERSION-linux-x64.tar.gz"
+          (cd windows && zip -qr "../$zip" .)
+          cat > notes.md <<EOF
+          Ready-to-run build of $GITHUB_SHA. Nothing needs installing.
+
+          - **Windows:** download **$zip**, unzip it anywhere and run **FtpPhotoSort.exe**.
+          - **Linux:** download **$tgz**, unpack it anywhere and run **FtpPhotoSort**. To add it to your applications menu, run **add-to-menu.sh** once.
+          EOF
+          gh release create "v$VERSION" "$zip" "$tgz" --target "$GITHUB_SHA" --title "FTP Photo Sort $VERSION" --notes-file notes.md --latest
+          echo "::notice title=Release::Published v$VERSION"

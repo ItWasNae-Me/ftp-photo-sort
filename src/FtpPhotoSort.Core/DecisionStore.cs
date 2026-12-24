@@ -35,8 +35,7 @@ public sealed class DecisionStore
 
     public DecisionStore(string path) => _path = path;
 
-    public static string DefaultPath => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FtpPhotoSort", "decisions.json");
+    public static string DefaultPath => Path.Combine(AppPaths.DataFolder, "decisions.json");
 
     public Decision Get(PhotoItem photo)
     {
@@ -138,9 +137,9 @@ public sealed class DecisionStore
         {
             // Damaged: put it aside rather than overwrite it, and carry on with what this session knows.
             File.Move(_path, _path + ".damaged", overwrite: true);
-            lock (_lock) return new Dictionary<string, Entry>(_entries, StringComparer.OrdinalIgnoreCase);
+            lock (_lock) return new Dictionary<string, Entry>(_entries, AppPaths.Comparer);
         }
-        return new Dictionary<string, Entry>(model.Entries, StringComparer.OrdinalIgnoreCase);
+        return new Dictionary<string, Entry>(model.Entries, AppPaths.Comparer);
     }
 
     private void WriteFile(Dictionary<string, Entry> entries)
@@ -158,5 +157,5 @@ public sealed class DecisionStore
             ? entry.CaptureTime == photo.Metadata.CaptureTime
             : entry.Size == photo.TotalBytes && entry.WriteTicks == photo.FileTime.Ticks;
 
-    private static Dictionary<string, T> NewMap<T>() => new(StringComparer.OrdinalIgnoreCase);
+    private static Dictionary<string, T> NewMap<T>() => new(AppPaths.Comparer);
 }
