@@ -26,7 +26,7 @@
     <AvaloniaResource Include="..\FtpPhotoSort.App\Assets\Logos\MainLogo.jpg" Link="Assets\Logos\MainLogo.jpg" />
     <AvaloniaResource Include="..\FtpPhotoSort.App\Assets\Logos\SimplifiedLogo_Light.png" Link="Assets\Logos\SimplifiedLogo_Light.png" />
     <AvaloniaResource Include="..\FtpPhotoSort.App\Assets\Logos\SimplifiedLogo_Dark.png" Link="Assets\Logos\SimplifiedLogo_Dark.png" />
-    <!-- The 256 px frame of MainLogo.ico, byte for byte: window icon and applications menu. -->
+    <!-- The 256 px frame of MainLogo.ico, pixel for pixel: window icon and applications menu. -->
     <AvaloniaResource Include="packaging\ftp-photo-sort.png" Link="Assets\Logos\ftp-photo-sort.png" />
   </ItemGroup>
 

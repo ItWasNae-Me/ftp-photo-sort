@@ -8,7 +8,7 @@
     <RootNamespace>FtpPhotoSort.App</RootNamespace>
     <AssemblyName>FtpPhotoSort</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <!-- Main logo, resized only (16-256 px), for the .exe / taskbar icon. -->
+    <!-- Main logo, resized only (16-256 px), for the .exe / taskbar icon. Frames are BMP, not PNG: WPF cannot decode PNG-in-ICO. -->
     <ApplicationIcon>Assets\Logos\MainLogo.ico</ApplicationIcon>
   </PropertyGroup>
 
@@ -20,6 +20,8 @@
     <!-- Brand assets are embedded unchanged. Logos must never be edited. -->
     <Resource Include="Assets\Fonts\Sixtyfour-Regular.ttf" />
     <Resource Include="Assets\Logos\MainLogo.jpg" />
+    <!-- Also the running window's taskbar icon: the pre-sized frames look cleaner than WPF shrinking the JPG. -->
+    <Resource Include="Assets\Logos\MainLogo.ico" />
     <Resource Include="Assets\Logos\SimplifiedLogo_Light.png" />
     <Resource Include="Assets\Logos\SimplifiedLogo_Dark.png" />
   </ItemGroup>
