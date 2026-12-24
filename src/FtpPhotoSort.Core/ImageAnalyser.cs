@@ -2,7 +2,7 @@ using System.Numerics;
 
 namespace FtpPhotoSort.Core;
 
-/// <summary>Loads a downscaled greyscale copy of an image. Implemented by the app with Windows Imaging Component.</summary>
+/// <summary>Loads a downscaled greyscale copy of an image. Implemented by each app: Windows Imaging Component on Windows, ImageMagick on Linux.</summary>
 public interface IImageLoader
 {
     /// <summary>

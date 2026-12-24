@@ -4,7 +4,7 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using FtpPhotoSort.Core;
 
-namespace FtpPhotoSort.App.ViewModels;
+namespace FtpPhotoSort.Shared;
 
 public sealed partial class GroupViewModel : ObservableObject
 {
@@ -24,6 +24,9 @@ public sealed partial class GroupViewModel : ObservableObject
     /// <summary>Used to group the list into events (shoots / outings).</summary>
     public int EventId { get; }
     public string EventTitle { get; }
+
+    /// <summary>True for the first listed group of each event, which carries the event's heading.</summary>
+    [ObservableProperty] private bool _startsEvent;
 
     public PhotoViewModel? Best => Photos.FirstOrDefault(p => p.IsBest) ?? Photos.FirstOrDefault();
 

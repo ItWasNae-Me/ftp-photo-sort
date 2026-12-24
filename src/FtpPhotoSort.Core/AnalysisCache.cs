@@ -22,7 +22,7 @@ public sealed class AnalysisCache
 
     private sealed record FileModel(int Version, Dictionary<string, Entry> Entries);
 
-    private readonly ConcurrentDictionary<string, Entry> _entries = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, Entry> _entries = new(AppPaths.Comparer);
     private readonly string? _path;
 
     public AnalysisCache(string? path)
@@ -42,8 +42,7 @@ public sealed class AnalysisCache
         }
     }
 
-    public static string DefaultPath => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FtpPhotoSort", "analysis-cache.json");
+    public static string DefaultPath => Path.Combine(AppPaths.DataFolder, "analysis-cache.json");
 
     public Entry? Get(string path, long size, DateTime writeTime)
     {
@@ -71,7 +70,7 @@ public sealed class AnalysisCache
         {
             Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
             // Drop entries for files that no longer exist so the cache doesn't grow forever.
-            var live = _entries.Where(kv => File.Exists(kv.Key)).ToDictionary(kv => kv.Key, kv => kv.Value, StringComparer.OrdinalIgnoreCase);
+            var live = _entries.Where(kv => File.Exists(kv.Key)).ToDictionary(kv => kv.Key, kv => kv.Value, AppPaths.Comparer);
             var tmp = _path + ".tmp";
             using (var stream = File.Create(tmp))
                 JsonSerializer.Serialize(stream, new FileModel(FormatVersion, live));

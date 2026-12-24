@@ -13,6 +13,8 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{C96A4EC0
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FtpPhotoSort.Core.Tests", "tests\FtpPhotoSort.Core.Tests\FtpPhotoSort.Core.Tests.csproj", "{B61C8488-C589-4021-BC48-BF011216EE0A}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FtpPhotoSort.Shared", "src\FtpPhotoSort.Shared\FtpPhotoSort.Shared.csproj", "{51584BFE-DE0F-4C3F-A865-42ED14B76460}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -34,10 +36,15 @@ Global
 		{B61C8488-C589-4021-BC48-BF011216EE0A}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{B61C8488-C589-4021-BC48-BF011216EE0A}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{B61C8488-C589-4021-BC48-BF011216EE0A}.Release|Any CPU.Build.0 = Release|Any CPU
+		{51584BFE-DE0F-4C3F-A865-42ED14B76460}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{51584BFE-DE0F-4C3F-A865-42ED14B76460}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{51584BFE-DE0F-4C3F-A865-42ED14B76460}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{51584BFE-DE0F-4C3F-A865-42ED14B76460}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
 		{961DA67F-612E-4973-AD0F-B4146EC4A189} = {6FFEF40D-B700-40C4-8A44-247EBFB01BD6}
 		{FA7EEA0B-7567-4E72-AC72-52DC905AD6D8} = {6FFEF40D-B700-40C4-8A44-247EBFB01BD6}
 		{B61C8488-C589-4021-BC48-BF011216EE0A} = {C96A4EC0-E729-4508-8085-C5598A87BF38}
+		{51584BFE-DE0F-4C3F-A865-42ED14B76460} = {6FFEF40D-B700-40C4-8A44-247EBFB01BD6}
 	EndGlobalSection
 EndGlobal

@@ -34,7 +34,7 @@ public sealed class PythonAnalyser
 
         var candidates = new List<(string exe, string[] args)>();
         if (!string.IsNullOrWhiteSpace(configuredPython)) candidates.Add((configuredPython.Trim('"'), Array.Empty<string>()));
-        candidates.Add(("py", new[] { "-3" }));
+        if (OperatingSystem.IsWindows()) candidates.Add(("py", new[] { "-3" }));
         candidates.Add(("python", Array.Empty<string>()));
         candidates.Add(("python3", Array.Empty<string>()));
 
@@ -70,7 +70,7 @@ public sealed class PythonAnalyser
     public async Task<Dictionary<string, ExtendedAnalysis>> AnalyseAsync(
         IReadOnlyList<string> paths, IProgress<int>? progress, CancellationToken ct)
     {
-        var results = new Dictionary<string, ExtendedAnalysis>(StringComparer.OrdinalIgnoreCase);
+        var results = new Dictionary<string, ExtendedAnalysis>(AppPaths.Comparer);
         if (paths.Count == 0) return results;
 
         int done = 0;

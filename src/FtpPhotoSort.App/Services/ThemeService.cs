@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
+using FtpPhotoSort.Shared;
 using Microsoft.Win32;
 
 namespace FtpPhotoSort.App.Services;
@@ -12,8 +13,6 @@ public static class ThemeService
     private static readonly Uri DarkUri = new("pack://application:,,,/Themes/Dark.xaml");
 
     public static bool IsDark { get; private set; }
-
-    public static event EventHandler? ThemeChanged;
 
     public static void Apply(ThemeMode mode)
     {
@@ -31,7 +30,6 @@ public static class ThemeService
         else dictionaries.Add(theme);
 
         foreach (Window w in Application.Current.Windows) ApplyTitleBar(w);
-        ThemeChanged?.Invoke(null, EventArgs.Empty);
     }
 
     /// <summary>Reads the Windows "app mode" setting.</summary>

@@ -1,14 +1,13 @@
-using System.IO;
 using System.Text.Json;
 using FtpPhotoSort.Core;
 
-namespace FtpPhotoSort.App.Services;
+namespace FtpPhotoSort.Shared;
 
 public enum ThemeMode { System, Light, Dark }
 
 public enum DeleteMode { RecycleBin, MoveToRejectedFolder }
 
-/// <summary>User preferences, stored in %LOCALAPPDATA%\FtpPhotoSort\settings.json.</summary>
+/// <summary>User preferences, stored in settings.json in <see cref="AppPaths.DataFolder"/>.</summary>
 public sealed class AppSettings
 {
     public ThemeMode Theme { get; set; } = ThemeMode.System;
@@ -28,8 +27,7 @@ public sealed class AppSettings
 
     public GroupingOptions ToGroupingOptions() => GroupingOptions.FromSensitivity(Sensitivity, BurstSeconds, MaxGapMinutes);
 
-    private static string FilePath => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FtpPhotoSort", "settings.json");
+    private static string FilePath => Path.Combine(AppPaths.DataFolder, "settings.json");
 
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
 

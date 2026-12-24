@@ -1,27 +1,22 @@
 using System.IO;
+using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using FtpPhotoSort.Core;
+using FtpPhotoSort.Shared;
 
 namespace FtpPhotoSort.App.Services;
-
-/// <summary>A decoded photo, possibly smaller than the original, with the original's upright size.</summary>
-public sealed record LoadedImage(BitmapSource Bitmap, int FullWidth, int FullHeight)
-{
-    public bool IsFullSize => Bitmap.PixelWidth >= FullWidth && Bitmap.PixelHeight >= FullHeight;
-}
 
 /// <summary>
 /// Decodes images with Windows Imaging Component. Supports anything Windows has a codec for:
 /// JPEG, PNG, TIFF, HEIC (HEIF extension), WebP, and camera RAW (Raw Image Extension).
 /// </summary>
-public sealed class WicImageLoader : IImageLoader
+public sealed class WicImageLoader : IPhotoLoader
 {
     public GrayImage? LoadGray(string path, int maxSide)
     {
         // Brightness only, so skip the colour conversion.
-        var bitmap = Load(path, maxSide, matchColours: false)?.Bitmap;
-        if (bitmap is null) return null;
+        if (Load(path, maxSide, matchColours: false)?.Bitmap is not BitmapSource bitmap) return null;
 
         var gray = new FormatConvertedBitmap(bitmap, PixelFormats.Gray8, null, 0);
         int w = gray.PixelWidth, h = gray.PixelHeight;
@@ -30,11 +25,22 @@ public sealed class WicImageLoader : IImageLoader
         return new GrayImage(w, h, pixels);
     }
 
+    public LoadedImage? Load(string path, int maxSide = int.MaxValue) => Load(path, maxSide, matchColours: true);
+
+    public byte[] ReadPixels(LoadedImage image, int x, int y, int width, int height)
+    {
+        var area = new CroppedBitmap((BitmapSource)image.Bitmap, new Int32Rect(x, y, width, height));
+        var bgra = new FormatConvertedBitmap(area, PixelFormats.Bgra32, null, 0);
+        var pixels = new byte[width * height * 4];
+        bgra.CopyPixels(pixels, width * 4, 0);
+        return pixels;
+    }
+
     /// <summary>
     /// Decodes at most <paramref name="maxSide"/> pixels on the long edge (every pixel by default), upright, frozen
     /// (thread-safe), and converted from the photo's own colour profile to sRGB for the screen.
     /// </summary>
-    public LoadedImage? Load(string path, int maxSide = int.MaxValue, bool matchColours = true)
+    private static LoadedImage? Load(string path, int maxSide, bool matchColours)
     {
         try
         {
@@ -71,7 +77,8 @@ public sealed class WicImageLoader : IImageLoader
             // Do the rotation now, on this thread, rather than while drawing.
             if (!ReferenceEquals(upright, result)) upright = new CachedBitmap(upright, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
             if (!upright.IsFrozen) upright.Freeze();
-            return orientation >= 5 ? new LoadedImage(upright, height, width) : new LoadedImage(upright, width, height);
+            if (orientation >= 5) (width, height) = (height, width);
+            return new LoadedImage(upright, upright.PixelWidth, upright.PixelHeight, width, height);
         }
         catch (Exception ex) when (IsDecodeError(ex))
         {

@@ -1,62 +1,54 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
-using System.Diagnostics;
 using System.Globalization;
-using System.IO;
-using System.Windows.Data;
-using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using FtpPhotoSort.App.Services;
 using FtpPhotoSort.Core;
 
-namespace FtpPhotoSort.App.ViewModels;
+namespace FtpPhotoSort.Shared;
 
 public sealed partial class MainViewModel : ObservableObject
 {
     private const int PreviewSize = 2560;
 
-    private readonly WicImageLoader _loader = new();
+    private readonly IAppPlatform _platform;
+    private readonly IPhotoLoader _loader;
     private readonly AnalysisCache _cache = new(AnalysisCache.DefaultPath);
     private readonly DecisionStore _decisions;
     private readonly DecisionHistory _history = new();
-    private readonly DispatcherTimer _saveTimer;
     private readonly PreviewCache _previews = new(12);
     // Full-size photos run to hundreds of MB each, so only keep the two in Compare plus one, and decode one at a time.
     private readonly PreviewCache _fullSize = new(3);
     private readonly SemaphoreSlim _fullSizeGate = new(1);
-    private readonly Dictionary<string, PhotoViewModel> _photoVms = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, PhotoViewModel> _photoVms = new(AppPaths.Comparer);
     private List<PhotoItem> _photos = new();
+    private bool _savePending;
+    private bool _closing;
     private CancellationTokenSource? _scanCts;
     private CancellationTokenSource? _previewCts;
 
-    public MainViewModel(DecisionStore? decisions = null)
+    public MainViewModel(IAppPlatform platform, DecisionStore? decisions = null)
     {
+        _platform = platform;
+        _loader = platform.Loader;
         _decisions = decisions ?? new DecisionStore(DecisionStore.DefaultPath);
-        _saveTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
-        _saveTimer.Tick += async (_, _) =>
-        {
-            _saveTimer.Stop();
-            if (!await Task.Run(_decisions.Sync)) StatusText = "MARKS NOT SAVED";
-        };
         Settings = AppSettings.Load();
-        GroupsView = CollectionViewSource.GetDefaultView(Groups);
-        GroupsView.GroupDescriptions.Add(new PropertyGroupDescription(nameof(GroupViewModel.EventId)));
-        GroupsView.Filter = o => o is GroupViewModel g && (!HideSingles || !g.IsSingle || g.HasRejects);
-        ThemeService.ThemeChanged += (_, _) => OnPropertyChanged(nameof(ThemeButtonText));
     }
 
     // ---------- Hooks supplied by the window (keeps dialogs out of the view model) ----------
-    public Func<string?>? PickFolder { get; set; }
-    public Func<string, string, string, bool>? Confirm { get; set; }
+    public Func<Task<string?>>? PickFolder { get; set; }
+    public Func<string, string, string, Task<bool>>? Confirm { get; set; }
     public Action<string, string>? Alert { get; set; }
-    public Func<AppSettings, AppSettings?>? EditSettings { get; set; }
+    public Func<AppSettings, Task<AppSettings?>>? EditSettings { get; set; }
     public Action? ShowAbout { get; set; }
 
     public AppSettings Settings { get; private set; }
 
-    public ObservableCollection<GroupViewModel> Groups { get; } = new();
-    public ICollectionView GroupsView { get; }
+    /// <summary>Every group, in time order.</summary>
+    private readonly List<GroupViewModel> _groups = new();
+
+    /// <summary>The groups in the list on the left: all of them, or without the single photos.</summary>
+    public ObservableCollection<GroupViewModel> VisibleGroups { get; } = new();
 
     [ObservableProperty] private string? _folderPath;
     [ObservableProperty] private bool _hasLibrary;
@@ -76,7 +68,7 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] private bool _isCompareMode;
     [ObservableProperty] private bool _isZoomed;
     /// <summary>The spot being looked at when zoomed (0..1 each way). Shared by both Compare panes and kept from photo to photo.</summary>
-    [ObservableProperty] private System.Windows.Point _zoomCenter = new(0.5, 0.5);
+    [ObservableProperty] private ZoomPoint _zoomCenter = ZoomPoint.Middle;
     [ObservableProperty] private string _zoomText = "";
 
     [ObservableProperty] private int _markedCount;
@@ -101,14 +93,15 @@ public sealed partial class MainViewModel : ObservableObject
         }
     }
 
-    public string DeleteModeText => Settings.DeleteMode == DeleteMode.RecycleBin ? "Recycle Bin" : $"{RejectMover.DefaultFolderName} folder";
+    public string DeleteModeText => Settings.DeleteMode == DeleteMode.RecycleBin ? _platform.TrashName : $"{RejectMover.DefaultFolderName} folder";
 
     // ================= Loading =================
 
     [RelayCommand]
     private async Task OpenFolderAsync()
     {
-        var folder = PickFolder?.Invoke();
+        if (PickFolder is null) return;
+        var folder = await PickFolder();
         if (string.IsNullOrEmpty(folder)) return;
         await ScanAsync(folder);
     }
@@ -129,7 +122,7 @@ public sealed partial class MainViewModel : ObservableObject
 
         _scanCts?.Cancel();
         var cts = _scanCts = new CancellationTokenSource();
-        bool newFolder = !string.Equals(folder, FolderPath, StringComparison.OrdinalIgnoreCase);
+        bool newFolder = !AppPaths.Comparer.Equals(folder, FolderPath);
         FolderPath = folder;
         IsBusy = true;
         ProgressIndeterminate = true;
@@ -153,7 +146,7 @@ public sealed partial class MainViewModel : ObservableObject
                 Grouping = Settings.ToGroupingOptions(),
                 UsePython = Settings.UsePython,
                 PythonPath = Settings.PythonPath,
-                PythonScriptPath = Path.Combine(AppContext.BaseDirectory, "python", "ftp_analyse.py"),
+                PythonScriptPath = PythonHelper.ScriptPath,
             };
             var result = await library.ScanAsync(folder, options, progress, cts.Token);
             bool marksRead = await Task.Run(_decisions.Sync);
@@ -217,7 +210,8 @@ public sealed partial class MainViewModel : ObservableObject
         _previews.Clear();
         _fullSize.Clear();
         SelectedGroup = null;
-        Groups.Clear();
+        VisibleGroups.Clear();
+        _groups.Clear();
 
         var eventOf = events.SelectMany(e => e.Groups.Select(g => (g, e))).ToDictionary(x => x.g, x => x.e);
         foreach (var group in groups)
@@ -229,21 +223,52 @@ public sealed partial class MainViewModel : ObservableObject
                 _photoVms[p.PrimaryPath] = vm;
                 return vm;
             }).ToList();
-            Groups.Add(new GroupViewModel(group, eventOf[group], photoVms));
+            _groups.Add(new GroupViewModel(group, eventOf[group], photoVms));
         }
 
+        UpdateVisibleGroups();
         UpdateCounts();
         // Carry on from the first group that still needs a decision.
-        var visible = GroupsView.Cast<GroupViewModel>().ToList();
-        SelectedGroup = visible.FirstOrDefault(g => !g.IsReviewed) ?? visible.FirstOrDefault();
+        SelectedGroup = VisibleGroups.FirstOrDefault(g => !g.IsReviewed) ?? VisibleGroups.FirstOrDefault();
     }
 
     private void OnPhotoPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName != nameof(PhotoViewModel.Decision) || sender is not PhotoViewModel photo) return;
         _decisions.Set(photo.Model, photo.Decision);
-        _saveTimer.Start();
+        _ = SaveMarksSoonAsync();
         UpdateCounts();
+    }
+
+    /// <summary>Saves a second after the first unsaved mark, so a run of marks is written once.</summary>
+    private async Task SaveMarksSoonAsync()
+    {
+        if (_savePending) return;
+        _savePending = true;
+        await Task.Delay(TimeSpan.FromSeconds(1));
+        _savePending = false;
+        if (_closing) return; // saved on the way out
+        if (!await Task.Run(_decisions.Sync)) StatusText = "MARKS NOT SAVED";
+    }
+
+    /// <summary>Brings the list in line with the filter, touching only the rows that change so the scroll position is kept.</summary>
+    private void UpdateVisibleGroups()
+    {
+        int at = 0;
+        int? eventId = null;
+        foreach (var g in _groups)
+        {
+            bool show = !HideSingles || !g.IsSingle || g.HasRejects;
+            bool shown = at < VisibleGroups.Count && ReferenceEquals(VisibleGroups[at], g);
+            if (show)
+            {
+                g.StartsEvent = g.EventId != eventId;
+                eventId = g.EventId;
+                if (!shown) VisibleGroups.Insert(at, g);
+                at++;
+            }
+            else if (shown) VisibleGroups.RemoveAt(at);
+        }
     }
 
     private void UpdateCounts()
@@ -251,10 +276,9 @@ public sealed partial class MainViewModel : ObservableObject
         var marked = _photoVms.Values.Where(p => p.IsReject).ToList();
         MarkedCount = marked.Count;
         MarkedSizeText = Format.Bytes(marked.Sum(p => p.Model.TotalBytes));
-        var visible = GroupsView.Cast<GroupViewModel>().ToList();
-        GroupCount = visible.Count;
+        GroupCount = VisibleGroups.Count;
         PhotoCount = _photoVms.Count;
-        ReviewedCount = visible.Count(g => g.IsReviewed);
+        ReviewedCount = VisibleGroups.Count(g => g.IsReviewed);
     }
 
     // ================= Selection & preview =================
@@ -269,25 +293,24 @@ public sealed partial class MainViewModel : ObservableObject
         ComparePhoto = newValue?.Best;
         SelectedPhoto = first;
         IsZoomed = false;
-        ZoomCenter = new(0.5, 0.5);
+        ZoomCenter = ZoomPoint.Middle;
         _fullSize.Clear();
 
         // The filmstrip swaps its items after this runs and may clear its selection; put it back.
-        System.Windows.Threading.Dispatcher.CurrentDispatcher.BeginInvoke(() =>
+        _platform.RunWhenIdle(() =>
         {
             if (ReferenceEquals(SelectedGroup, newValue) && newValue is not null
                 && (SelectedPhoto is null || !newValue.Photos.Contains(SelectedPhoto)))
                 SelectedPhoto = first;
-        }, System.Windows.Threading.DispatcherPriority.Background);
+        });
     }
 
     /// <summary>Refreshes the filtered list and makes sure something is still selected.</summary>
     private void RefreshGroups()
     {
         var keep = SelectedGroup;
-        GroupsView.Refresh();
-        var visible = GroupsView.Cast<GroupViewModel>().ToList();
-        SelectedGroup = keep is not null && visible.Contains(keep) ? keep : visible.FirstOrDefault();
+        UpdateVisibleGroups();
+        SelectedGroup = keep is not null && VisibleGroups.Contains(keep) ? keep : VisibleGroups.FirstOrDefault();
         UpdateCounts();
     }
 
@@ -425,10 +448,9 @@ public sealed partial class MainViewModel : ObservableObject
 
     private void MoveGroup(int delta)
     {
-        var visible = GroupsView.Cast<GroupViewModel>().ToList();
-        if (visible.Count == 0) return;
-        int i = SelectedGroup is null ? -1 : visible.IndexOf(SelectedGroup);
-        SelectedGroup = visible[Math.Clamp(i + delta, 0, visible.Count - 1)];
+        if (VisibleGroups.Count == 0) return;
+        int i = SelectedGroup is null ? -1 : VisibleGroups.IndexOf(SelectedGroup);
+        SelectedGroup = VisibleGroups[Math.Clamp(i + delta, 0, VisibleGroups.Count - 1)];
     }
 
     // ================= Decisions =================
@@ -470,7 +492,7 @@ public sealed partial class MainViewModel : ObservableObject
         foreach (var c in changes) _photoVms[c.Path].Decision = c.Before;
 
         var first = _photoVms[changes[0].Path];
-        if (GroupsView.Cast<GroupViewModel>().FirstOrDefault(g => g.Photos.Contains(first)) is not { } group) return;
+        if (VisibleGroups.FirstOrDefault(g => g.Photos.Contains(first)) is not { } group) return;
         bool sameGroup = ReferenceEquals(SelectedGroup, group);
         SelectedGroup = group;
         if (changes.Count == 1 || !sameGroup) SelectedPhoto = changes.Count == 1 ? first : group.Best;
@@ -536,9 +558,9 @@ public sealed partial class MainViewModel : ObservableObject
         var marked = _photoVms.Values.Where(p => p.IsReject).ToList();
         if (marked.Count == 0) return;
 
-        var emptied = Groups.Count(g => g.AllRejected);
+        var emptied = _groups.Count(g => g.AllRejected);
         var where = Settings.DeleteMode == DeleteMode.RecycleBin
-            ? "They will go to the Recycle Bin, so you can restore them from there."
+            ? $"They will go to the {_platform.TrashName}, so you can restore them from there."
             : $"They will be moved into the \"{RejectMover.DefaultFolderName}\" folder inside {root}.";
         var warning = emptied > 0
             ? $"\n\nHeads up: in {emptied} group{(emptied == 1 ? "" : "s")} every photo is marked, so nothing from that moment will be left."
@@ -546,10 +568,10 @@ public sealed partial class MainViewModel : ObservableObject
         var companions = marked.Sum(p => p.Model.CompanionPaths.Count);
         var extra = companions > 0 ? $" (plus {companions} matching RAW / sidecar file{(companions == 1 ? "" : "s")})" : "";
 
-        if (Confirm?.Invoke(
+        if (Confirm is null || !await Confirm(
                 $"Remove {marked.Count} photo{(marked.Count == 1 ? "" : "s")}?",
                 $"{marked.Count} photo{(marked.Count == 1 ? "" : "s")}{extra}, {MarkedSizeText} in total.\n\n{where}{warning}",
-                Settings.DeleteMode == DeleteMode.RecycleBin ? "Move to Recycle Bin" : "Move to folder") != true)
+                Settings.DeleteMode == DeleteMode.RecycleBin ? $"Move to {_platform.TrashName}" : "Move to folder"))
             return;
 
         IsBusy = true;
@@ -564,9 +586,9 @@ public sealed partial class MainViewModel : ObservableObject
         _fullSize.Clear();
 
         var mode = Settings.DeleteMode;
-        var outcome = await Task.Run(() => DeletionService.Remove(marked.Select(p => p.Model), mode, root, progress));
+        var outcome = await Task.Run(() => DeletionService.Remove(marked.Select(p => p.Model), mode, root, _platform.MoveToTrash, progress));
 
-        var failed = new HashSet<string>(outcome.Failed, StringComparer.OrdinalIgnoreCase);
+        var failed = new HashSet<string>(outcome.Failed, AppPaths.Comparer);
         var removedSet = marked.Where(p => !p.Model.AllPaths.Any(failed.Contains)).ToList();
         var current = SelectedGroup;
 
@@ -577,11 +599,15 @@ public sealed partial class MainViewModel : ObservableObject
             _photos.Remove(vm.Model);
             _cache.Remove(vm.Model.PrimaryPath);
             _decisions.Remove(vm.Model.PrimaryPath);
-            foreach (var g in Groups.Where(g => g.Photos.Contains(vm)).ToList()) g.Remove(vm);
+            foreach (var g in _groups.Where(g => g.Photos.Contains(vm))) g.Remove(vm);
         }
-        foreach (var g in Groups.Where(g => g.Photos.Count == 0).ToList()) Groups.Remove(g);
+        foreach (var g in _groups.Where(g => g.Photos.Count == 0).ToList())
+        {
+            _groups.Remove(g);
+            VisibleGroups.Remove(g);
+        }
 
-        _saveTimer.Start();
+        _ = SaveMarksSoonAsync();
 
         RefreshGroups();
         if (SelectedGroup is { } sg && (SelectedPhoto is null || !sg.Photos.Contains(SelectedPhoto)))
@@ -602,10 +628,10 @@ public sealed partial class MainViewModel : ObservableObject
     // ================= Misc =================
 
     [RelayCommand]
-    private void ShowInExplorer()
+    private void ShowInFileManager()
     {
         if (SelectedPhoto is null) return;
-        Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{SelectedPhoto.Model.PrimaryPath}\"") { UseShellExecute = true });
+        _platform.ShowInFileManager(SelectedPhoto.Model.PrimaryPath);
     }
 
     [RelayCommand]
@@ -614,23 +640,30 @@ public sealed partial class MainViewModel : ObservableObject
         if (SelectedPhoto?.Model.Metadata.Location is not { } l) return;
         var lat = l.Latitude.ToString("0.000000", CultureInfo.InvariantCulture);
         var lon = l.Longitude.ToString("0.000000", CultureInfo.InvariantCulture);
-        Process.Start(new ProcessStartInfo($"https://www.openstreetmap.org/?mlat={lat}&mlon={lon}#map=17/{lat}/{lon}") { UseShellExecute = true });
+        _platform.OpenUrl($"https://www.openstreetmap.org/?mlat={lat}&mlon={lon}#map=17/{lat}/{lon}");
     }
 
     [RelayCommand]
     private void ToggleTheme()
     {
-        Settings.Theme = ThemeService.IsDark ? ThemeMode.Light : ThemeMode.Dark;
+        Settings.Theme = _platform.IsDark ? ThemeMode.Light : ThemeMode.Dark;
         Settings.Save();
-        ThemeService.Apply(Settings.Theme);
+        ApplyTheme(Settings.Theme);
     }
 
-    public string ThemeButtonText => ThemeService.IsDark ? "Light mode" : "Dark mode";
+    public void ApplyTheme(ThemeMode mode)
+    {
+        _platform.ApplyTheme(mode);
+        OnPropertyChanged(nameof(ThemeButtonText));
+    }
+
+    public string ThemeButtonText => _platform.IsDark ? "Light mode" : "Dark mode";
 
     [RelayCommand]
     private async Task OpenSettingsAsync()
     {
-        var edited = EditSettings?.Invoke(Settings.Clone());
+        if (EditSettings is null) return;
+        var edited = await EditSettings(Settings.Clone());
         if (edited is null) return;
 
         bool regroup = edited.Sensitivity != Settings.Sensitivity
@@ -645,10 +678,7 @@ public sealed partial class MainViewModel : ObservableObject
         Settings.Save();
         OnPropertyChanged(nameof(HideSingles));
         OnPropertyChanged(nameof(DeleteModeText));
-        if (themeChanged)
-        {
-            ThemeService.Apply(Settings.Theme);
-        }
+        if (themeChanged) ApplyTheme(Settings.Theme);
 
         if (rescan && FolderPath is not null) await RescanAsync();
         else if (regroup) Regroup();
@@ -658,13 +688,16 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void About() => ShowAbout?.Invoke();
 
-    public void OnClosing()
+    public const string MarksNotSavedTitle = "Marks not saved";
+    public const string MarksNotSavedMessage = "Your latest Keep and Reject marks couldn't be saved, so they won't be there next time.";
+
+    /// <summary>Saves everything. Returns false if the marks couldn't be saved, which the window then tells the user.</summary>
+    public bool OnClosing()
     {
         _scanCts?.Cancel();
-        _saveTimer.Stop();
-        if (!_decisions.Sync())
-            Alert?.Invoke("Marks not saved", "Your latest Keep and Reject marks couldn't be saved, so they won't be there next time.");
+        _closing = true;
         Settings.Save();
+        return _decisions.Sync();
     }
 }
 
@@ -684,7 +717,7 @@ internal sealed class PreviewCache
             var node = _items.First;
             while (node is not null)
             {
-                if (string.Equals(node.Value.key, key, StringComparison.OrdinalIgnoreCase))
+                if (AppPaths.Comparer.Equals(node.Value.key, key))
                 {
                     _items.Remove(node);
                     _items.AddFirst(node);
@@ -702,7 +735,7 @@ internal sealed class PreviewCache
         {
             for (var node = _items.First; node is not null; node = node.Next)
             {
-                if (!string.Equals(node.Value.key, key, StringComparison.OrdinalIgnoreCase)) continue;
+                if (!AppPaths.Comparer.Equals(node.Value.key, key)) continue;
                 _items.Remove(node);
                 break;
             }

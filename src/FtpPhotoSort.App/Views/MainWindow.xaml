@@ -1,7 +1,7 @@
 <Window x:Class="FtpPhotoSort.App.Views.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:vm="clr-namespace:FtpPhotoSort.App.ViewModels"
+        xmlns:vm="clr-namespace:FtpPhotoSort.Shared;assembly=FtpPhotoSort.Shared"
         xmlns:views="clr-namespace:FtpPhotoSort.App.Views"
         Title="FTP Photo Sort"
         Width="1440" Height="900" MinWidth="1000" MinHeight="640"
@@ -13,6 +13,13 @@
         UseLayoutRounding="True" SnapsToDevicePixels="True">
 
     <Window.Resources>
+        <!-- The group list, gathered into events -->
+        <CollectionViewSource x:Key="GroupsByEvent" Source="{Binding VisibleGroups}">
+            <CollectionViewSource.GroupDescriptions>
+                <PropertyGroupDescription PropertyName="EventId" />
+            </CollectionViewSource.GroupDescriptions>
+        </CollectionViewSource>
+
         <!-- Overlay badges on a preview: suggested keeper + current decision -->
         <DataTemplate x:Key="PhotoBadges" DataType="{x:Type vm:PhotoViewModel}">
             <StackPanel Orientation="Horizontal" Margin="8">
@@ -136,7 +143,8 @@
                         <CheckBox Content="Hide single photos" IsChecked="{Binding HideSingles}" />
                     </StackPanel>
 
-                    <ListBox x:Name="GroupList" ItemsSource="{Binding GroupsView}" SelectedItem="{Binding SelectedGroup}"
+                    <ListBox x:Name="GroupList" ItemsSource="{Binding Source={StaticResource GroupsByEvent}}" SelectedItem="{Binding SelectedGroup}"
+                             IsSynchronizedWithCurrentItem="False"
                              ItemContainerStyle="{StaticResource GroupListItem}"
                              VirtualizingPanel.IsVirtualizingWhenGrouping="True"
                              VirtualizingPanel.ScrollUnit="Pixel"
@@ -395,7 +403,7 @@
 
                         <TextBlock Text="Folder" Style="{StaticResource FieldLabel}" />
                         <TextBlock Text="{Binding FolderPath}" Style="{StaticResource FieldValue}" />
-                        <Button Content="Show in Explorer" Command="{Binding DataContext.ShowInExplorerCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                        <Button Content="Show in Explorer" Command="{Binding DataContext.ShowInFileManagerCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                 HorizontalAlignment="Left" Margin="0,8,0,0" />
 
                         <TextBlock Text="Keys" Style="{StaticResource FieldLabel}" Margin="0,22,0,2" />

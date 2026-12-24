@@ -103,7 +103,7 @@ public sealed class PhotoLibrary
             .ToList();
         if (todo.Count == 0) return "Python helper: " + message;
 
-        var byPath = todo.ToDictionary(p => p.PrimaryPath, StringComparer.OrdinalIgnoreCase);
+        var byPath = todo.ToDictionary(p => p.PrimaryPath, AppPaths.Comparer);
         var reporter = new Progress<int>(n => progress?.Report(new ScanProgress("Checking faces and eyes", n, todo.Count)));
         var results = await python.AnalyseAsync(byPath.Keys.ToList(), reporter, ct);
 
