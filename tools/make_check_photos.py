@@ -1,19 +1,24 @@
 """Generates photos with known colours and sizes, used by CI to check colour matching and 100% zoom.
 
-    python -m pip install pillow numpy
+    python -m pip install pillow numpy pillow-heif tifffile imagecodecs
     python tools/make_check_photos.py <output-folder>
 
 colour/  The same three colour patches (see PATCHES, in sRGB) stored in different colour spaces.
          Shown correctly, they all look identical.
+formats/ The same patches in every file type the app opens. "developed" is a RAW file without a built-in JPEG,
+         so its colours are only roughly right.
 zoom/    Two 24-megapixel frames of one scene, the second slightly soft, and one on its side.
 """
 from __future__ import annotations
 
+import io
 import struct
 import sys
 from pathlib import Path
 
 import numpy as np
+import pillow_heif
+import tifffile
 from PIL import Image, ImageDraw, ImageFilter
 
 PATCHES = [(200, 60, 50), (60, 180, 70), (40, 80, 200)]
@@ -81,6 +86,46 @@ def colour(out: Path) -> None:
     patches(SRGB, linear_to_srgb).save(out / "damaged-profile.jpg", icc_profile=b"not a profile" * 20, **options)
 
 
+def dng(path: Path, img: Image.Image, preview: bool, orientation: int = 1) -> None:
+    """A minimal camera RAW file: one colour per pixel (RGGB), optionally with a full-size JPEG as cameras write."""
+    rgb = srgb_to_linear(np.asarray(img) / 255)
+    cfa = np.empty(rgb.shape[:2])
+    cfa[0::2, 0::2], cfa[0::2, 1::2] = rgb[0::2, 0::2, 0], rgb[0::2, 1::2, 1]
+    cfa[1::2, 0::2], cfa[1::2, 1::2] = rgb[1::2, 0::2, 1], rgb[1::2, 1::2, 2]
+    xyz_to_srgb = [32405, -15371, -4985, -9693, 18760, 416, 556, -2040, 10572]
+    tags = [
+        (0x0112, "H", 1, orientation, True), (0x010F, "s", 0, "Sample", True), (0x0110, "s", 0, "Sample RAW", True),
+        (0x828D, "H", 2, (2, 2), True), (0x828E, "B", 4, bytes((0, 1, 1, 2)), True),                     # RGGB
+        (0xC612, "B", 4, bytes((1, 4, 0, 0)), True), (0xC614, "s", 0, "Sample RAW", True),               # DNG version, model
+        (0xC61D, "I", 1, 65535, True), (0xC65A, "H", 1, 21, True),                                       # white level, D65
+        (0xC621, "2i", 9, tuple(n for v in xyz_to_srgb for n in (v, 10000)), True),
+        (0xC628, "2I", 3, (1, 1, 1, 1, 1, 1), True),                                                     # neutral white
+    ]
+    with tifffile.TiffWriter(path) as tif:
+        tif.write(np.rint(cfa * 65535).astype(np.uint16), photometric="cfa", subfiletype=0, extratags=tags, metadata=None, software="")
+        if preview:
+            jpeg = io.BytesIO()
+            img.save(jpeg, "JPEG", quality=97, subsampling=0)
+            tif.write(iter([jpeg.getvalue()]), shape=(img.height, img.width, 3), dtype=np.uint8, photometric="ycbcr", subsampling=(1, 1),
+                      compression="jpeg", rowsperstrip=img.height, subfiletype=1, metadata=None, software="")
+
+
+def formats(out: Path) -> None:
+    out.mkdir(parents=True, exist_ok=True)
+    img = patches(SRGB, linear_to_srgb)
+    img.save(out / "patches.png")
+    img.save(out / "patches.bmp")
+    img.save(out / "patches.gif")
+    img.save(out / "patches.webp", lossless=True)
+    img.save(out / "wrongly-named.jpg", format="PNG")
+    tifffile.imwrite(out / "sixteen-bit.tif", np.asarray(img).astype(np.uint16) * 257, photometric="rgb")
+    heif = pillow_heif.from_pillow(img)
+    heif.save(out / "patches.heic", quality=100, chroma=444)
+    dng(out / "built-in-jpeg.dng", img, preview=True)
+    dng(out / "built-in-jpeg-sideways.dng", img.transpose(Image.Transpose.ROTATE_90), preview=True, orientation=6)
+    dng(out / "developed.dng", img, preview=False)
+
+
 def zoom(out: Path) -> None:
     out.mkdir(parents=True, exist_ok=True)
     img = Image.new("RGB", (6000, 4000), (70, 110, 80))
@@ -108,4 +153,5 @@ if __name__ == "__main__":
         print(__doc__)
         sys.exit(2)
     colour(Path(sys.argv[1]) / "colour")
+    formats(Path(sys.argv[1]) / "formats")
     zoom(Path(sys.argv[1]) / "zoom")

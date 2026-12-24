@@ -1,0 +1,70 @@
+<Window x:Class="FtpPhotoSort.Linux.Views.SettingsWindow"
+        xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Settings" Width="560" SizeToContent="Height" CanResize="False"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+    <Grid ColumnDefinitions="8,*">
+        <Rectangle Fill="{DynamicResource AccentBrush}" />
+        <StackPanel Grid.Column="1" Margin="24,20">
+            <TextBlock Text="SETTINGS" Classes="brand title" />
+
+            <!-- Grouping -->
+            <TextBlock Text="GROUPING" Classes="brand heading accent" Margin="0,22,0,8" />
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Right" Text="{Binding #SensitivitySlider.Value, StringFormat='{}{0:0}'}" Classes="brand number" Width="36" TextAlignment="Right" />
+                <TextBlock Text="How alike must photos be to group them?" />
+            </DockPanel>
+            <Slider x:Name="SensitivitySlider" Minimum="1" Maximum="10" Margin="0,6,0,0" />
+            <DockPanel>
+                <TextBlock Text="Near-identical only" Classes="muted small" />
+                <TextBlock Text="Similar framing" Classes="muted small" HorizontalAlignment="Right" />
+            </DockPanel>
+
+            <DockPanel Margin="0,14,0,0">
+                <TextBlock DockPanel.Dock="Right" Text="{Binding #BurstSlider.Value, StringFormat='{}{0:0}s'}" Classes="brand number" Width="56" TextAlignment="Right" />
+                <TextBlock Text="Burst window (frames this close are grouped more loosely)" TextWrapping="Wrap" />
+            </DockPanel>
+            <Slider x:Name="BurstSlider" Minimum="0" Maximum="10" Margin="0,6,0,0" />
+
+            <DockPanel Margin="0,14,0,0">
+                <TextBlock DockPanel.Dock="Right" Text="{Binding #GapSlider.Value, StringFormat='{}{0:0}m'}" Classes="brand number" Width="56" TextAlignment="Right" />
+                <TextBlock Text="Longest gap between near-identical shots" TextWrapping="Wrap" />
+            </DockPanel>
+            <Slider x:Name="GapSlider" Minimum="1" Maximum="60" Margin="0,6,0,0" />
+
+            <CheckBox x:Name="RecursiveBox" Content="Include subfolders" Margin="0,14,0,0" />
+            <CheckBox x:Name="HideSinglesBox" Content="Hide photos that have no similar shots" Margin="0,8,0,0" />
+
+            <!-- Removing -->
+            <TextBlock Text="REMOVING" Classes="brand heading accent" Margin="0,22,0,8" />
+            <RadioButton x:Name="RecycleRadio" GroupName="Delete" Content="Move to the Trash" />
+            <RadioButton x:Name="MoveRadio" GroupName="Delete" Content="Move into a &quot;_Rejected&quot; folder inside the photo folder" />
+            <TextBlock Classes="muted small" TextWrapping="Wrap" Margin="24,2,0,0"
+                       Text="Matching RAW and sidecar files (same name, e.g. IMG_0001.CR3 / .xmp) are always removed with their photo." />
+
+            <!-- Appearance -->
+            <TextBlock Text="APPEARANCE" Classes="brand heading accent" Margin="0,22,0,8" />
+            <StackPanel Orientation="Horizontal">
+                <RadioButton x:Name="ThemeSystemRadio" GroupName="Theme" Content="Match the desktop" Margin="0,0,18,0" />
+                <RadioButton x:Name="ThemeLightRadio" GroupName="Theme" Content="Light" Margin="0,0,18,0" />
+                <RadioButton x:Name="ThemeDarkRadio" GroupName="Theme" Content="Dark" />
+            </StackPanel>
+
+            <!-- Python -->
+            <TextBlock Text="SMARTER PICKS (PYTHON)" Classes="brand heading accent" Margin="0,22,0,8" />
+            <CheckBox x:Name="PythonBox" Content="Check faces, open eyes and full-size sharpness with Python + OpenCV" />
+            <TextBlock Classes="muted small" TextWrapping="Wrap" Margin="24,2,0,8"
+                       Text="Optional. Needs Python 3 and the packages in python/requirements.txt (next to the app). If you put them in a virtual environment, enter the path to its bin/python. Leave the path empty to find Python automatically." />
+            <DockPanel Margin="24,0,0,0">
+                <Button DockPanel.Dock="Right" Content="Test" Click="TestPython_Click" Margin="6,0,0,0" />
+                <TextBox x:Name="PythonPathBox" />
+            </DockPanel>
+            <TextBlock x:Name="PythonStatusText" Classes="muted small" TextWrapping="Wrap" Margin="24,6,0,0" />
+
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,26,0,0">
+                <Button Content="Cancel" IsCancel="True" Click="Cancel_Click" />
+                <Button Content="Save" IsDefault="True" Click="Save_Click" Theme="{StaticResource PrimaryButton}" Margin="4,0,0,0" />
+            </StackPanel>
+        </StackPanel>
+    </Grid>
+</Window>

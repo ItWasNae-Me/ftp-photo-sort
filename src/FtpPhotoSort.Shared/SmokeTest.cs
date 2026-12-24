@@ -15,6 +15,9 @@ public interface ISmokeHost
     byte[] DrawZoomed(LoadedImage photo, ZoomPoint center, int width, int height);
 
     string DescribeBrandFont();
+
+    /// <summary>True if HEIC, WebP and RAW depend on extras the user installs, so a missing one is not a fault in the app.</summary>
+    bool CodecsAreOptional { get; }
 }
 
 /// <summary>
@@ -74,6 +77,7 @@ public sealed class SmokeTest(IAppPlatform platform, ISmokeHost host, MainViewMo
         {
             results = " checks: " + string.Join("; ",
                 Colours(Path.Combine(checks, "colour")),
+                Formats(Path.Combine(checks, "formats")),
                 Zoom(Path.Combine(checks, "zoom")),
                 await MarksAsync(photos, Path.Combine(output, "marks", "decisions.json")),
                 await RemoveAsync(photos));
@@ -106,16 +110,49 @@ public sealed class SmokeTest(IAppPlatform platform, ISmokeHost host, MainViewMo
             Require(image is not null, $"{file} did not load");
             int w = image!.PixelWidth;
             Require(Math.Max(w, image.PixelHeight) == Math.Min(900, maxSide), $"{file} decoded at the wrong size");
-            for (int i = 0; i < Patches.Length; i++)
-            {
-                var px = platform.Loader.ReadPixels(image, w * (2 * i + 1) / 6, image.PixelHeight / 2, 1, 1);
-                var (r, g, b) = Patches[i];
-                int off = new[] { Math.Abs(px[2] - r), Math.Abs(px[1] - g), Math.Abs(px[0] - b) }.Max();
-                worst = Math.Max(worst, off);
-                Require(off <= 5, $"{Path.GetFileName(file)} at {w}px, patch {i}: expected {r},{g},{b} but got {px[2]},{px[1]},{px[0]}");
-            }
+            worst = Math.Max(worst, ComparePatches(image, file, tolerance: 5));
         }
         return $"colours ok, {files.Length} files, off by at most {worst}";
+    }
+
+    /// <summary>Every kind of file opens upright at its full size with the right colours.</summary>
+    private string Formats(string folder)
+    {
+        var files = Directory.GetFiles(folder);
+        Require(files.Length >= 10, $"expected the sample formats in {folder}");
+        var opened = new List<string>();
+        var missing = new List<string>();
+        foreach (var file in files)
+        {
+            var name = Path.GetFileName(file);
+            var image = platform.Loader.Load(file);
+            if (image is null)
+            {
+                Require(host.CodecsAreOptional, $"{name} did not load");
+                missing.Add(name);
+                continue;
+            }
+            Require(platform.Loader.LoadGray(file, 300) is { Width: 300 }, $"{name} could not be analysed");
+            Require(image.FullWidth is > 880 and <= 900 && image.IsFullSize, $"{name} is {image.FullWidth} x {image.FullHeight}, not 900 x 300");
+            ComparePatches(image, file, tolerance: name.StartsWith("developed", StringComparison.Ordinal) ? 60 : 8);
+            opened.Add(name);
+        }
+        return $"formats ok, {opened.Count} opened" + (missing.Count > 0 ? $", no codec here for {string.Join(", ", missing)}" : "");
+    }
+
+    /// <summary>Checks the middle of each colour patch and returns the largest difference.</summary>
+    private int ComparePatches(LoadedImage image, string file, int tolerance)
+    {
+        int worst = 0, w = image.PixelWidth;
+        for (int i = 0; i < Patches.Length; i++)
+        {
+            var px = platform.Loader.ReadPixels(image, w * (2 * i + 1) / 6, image.PixelHeight / 2, 1, 1);
+            var (r, g, b) = Patches[i];
+            int off = new[] { Math.Abs(px[2] - r), Math.Abs(px[1] - g), Math.Abs(px[0] - b) }.Max();
+            worst = Math.Max(worst, off);
+            Require(off <= tolerance, $"{Path.GetFileName(file)} at {w}px, patch {i}: expected {r},{g},{b} but got {px[2]},{px[1]},{px[0]}");
+        }
+        return worst;
     }
 
     /// <summary>At 100% the pane shows the photo's own pixels, one for one.</summary>

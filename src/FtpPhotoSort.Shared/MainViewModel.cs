@@ -42,6 +42,8 @@ public sealed partial class MainViewModel : ObservableObject
     public Func<AppSettings, Task<AppSettings?>>? EditSettings { get; set; }
     public Action? ShowAbout { get; set; }
 
+    public IAppPlatform Platform => _platform;
+
     public AppSettings Settings { get; private set; }
 
     /// <summary>Every group, in time order.</summary>

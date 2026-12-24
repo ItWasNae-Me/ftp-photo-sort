@@ -1,0 +1,18 @@
+<Window x:Class="FtpPhotoSort.Linux.Views.AboutWindow"
+        xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="About FTP Photo Sort" SizeToContent="WidthAndHeight" CanResize="False"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+    <StackPanel Margin="28" Width="380">
+        <!-- Main logo, unedited -->
+        <Image Source="/Assets/Logos/MainLogo.jpg" RenderOptions.BitmapInterpolationMode="HighQuality" Width="320" Height="320" Stretch="Uniform" />
+        <TextBlock Text="PHOTO SORT" Classes="brand title" HorizontalAlignment="Center" Margin="0,20,0,4" />
+        <TextBlock x:Name="VersionText" Classes="muted" HorizontalAlignment="Center" />
+        <TextBlock TextWrapping="Wrap" TextAlignment="Center" Margin="0,14,0,0"
+                   Text="Groups similar photos by time, place and look, suggests the best frame, and clears out the rest." />
+        <Button x:Name="SiteButton" Content="fraser.takes.photos" Theme="{StaticResource LinkButton}" HorizontalAlignment="Center" Margin="0,12,0,0" />
+        <TextBlock Classes="muted small" TextWrapping="Wrap" TextAlignment="Center" Margin="0,16,0,0"
+                   Text="Sixtyfour typeface by Jens Kutilek and Inter typeface by Rasmus Andersson, SIL Open Font License 1.1. Photos are decoded by ImageMagick." />
+        <Button x:Name="CloseButton" Content="Close" IsCancel="True" IsDefault="True" HorizontalAlignment="Center" Margin="0,18,0,0" />
+    </StackPanel>
+</Window>

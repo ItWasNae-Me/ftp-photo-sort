@@ -1,0 +1,36 @@
+<!--
+  Light and dark colours, the same as Themes/Light.xaml and Dark.xaml in the Windows app.
+  Only colours from brand/ColourScheme.txt are used:
+    #4CB749 green (accent bars)   #32A3CD blue   #CD5C32 orange
+    #000000 black   #FFFFFF white   #808080 middle grey
+    #494CB7 purple  #B7494C maroon (additional, used alongside green)
+  Any new colour needs Fraser's sign-off.
+-->
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- The same in both themes -->
+    <SolidColorBrush x:Key="MutedForeground" Color="#808080" />
+    <SolidColorBrush x:Key="BorderBrush" Color="#808080" />
+    <SolidColorBrush x:Key="AccentBrush" Color="#4CB749" />
+    <SolidColorBrush x:Key="OnAccentForeground" Color="#000000" />
+    <SolidColorBrush x:Key="KeepBrush" Color="#4CB749" />
+    <SolidColorBrush x:Key="RejectBrush" Color="#B7494C" />
+    <SolidColorBrush x:Key="OnRejectForeground" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="InfoBrush" Color="#32A3CD" />
+    <SolidColorBrush x:Key="WarningBrush" Color="#CD5C32" />
+    <SolidColorBrush x:Key="FocusBrush" Color="#494CB7" />
+
+    <!-- The built-in theme's accent, for anything Controls.axaml doesn't restyle -->
+    <Color x:Key="SystemAccentColor">#4CB749</Color>
+
+    <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Light">
+            <SolidColorBrush x:Key="WindowBackground" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="WindowForeground" Color="#000000" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Dark">
+            <SolidColorBrush x:Key="WindowBackground" Color="#000000" />
+            <SolidColorBrush x:Key="WindowForeground" Color="#FFFFFF" />
+        </ResourceDictionary>
+    </ResourceDictionary.ThemeDictionaries>
+</ResourceDictionary>

@@ -11,6 +11,8 @@ namespace FtpPhotoSort.App;
 /// <summary>Lets the shared smoke test drive the WPF window.</summary>
 internal sealed class SmokeHost(Window window) : ISmokeHost
 {
+    public bool CodecsAreOptional => true;
+
     public async Task Settle(int ms)
     {
         await Task.Delay(ms);
