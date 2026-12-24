@@ -8,7 +8,7 @@
     <RootNamespace>FtpPhotoSort.App</RootNamespace>
     <AssemblyName>FtpPhotoSort</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <!-- Main logo, resized only (16-256 px), for the .exe / taskbar icon. -->
+    <!-- Main logo, resized only (16-256 px), for the .exe / taskbar icon. Frames are BMP, not PNG: WPF cannot decode PNG-in-ICO. -->
     <ApplicationIcon>Assets\Logos\MainLogo.ico</ApplicationIcon>
   </PropertyGroup>
 
