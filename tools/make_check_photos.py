@@ -86,12 +86,18 @@ def colour(out: Path) -> None:
     patches(SRGB, linear_to_srgb).save(out / "damaged-profile.jpg", icc_profile=b"not a profile" * 20, **options)
 
 
-def dng(path: Path, img: Image.Image, preview: bool, orientation: int = 1) -> None:
-    """A minimal camera RAW file: one colour per pixel (RGGB), optionally with a full-size JPEG as cameras write."""
+def sensor(img: Image.Image) -> np.ndarray:
+    """What a camera's sensor records: linear light, one colour per pixel (RGGB)."""
     rgb = srgb_to_linear(np.asarray(img) / 255)
     cfa = np.empty(rgb.shape[:2])
     cfa[0::2, 0::2], cfa[0::2, 1::2] = rgb[0::2, 0::2, 0], rgb[0::2, 1::2, 1]
     cfa[1::2, 0::2], cfa[1::2, 1::2] = rgb[1::2, 0::2, 1], rgb[1::2, 1::2, 2]
+    return cfa
+
+
+def dng(path: Path, img: Image.Image, preview: bool, orientation: int = 1) -> None:
+    """A minimal camera RAW file: one colour per pixel (RGGB), optionally with a full-size JPEG as cameras write."""
+    cfa = sensor(img)
     xyz_to_srgb = [32405, -15371, -4985, -9693, 18760, 416, 556, -2040, 10572]
     tags = [
         (0x0112, "H", 1, orientation, True), (0x010F, "s", 0, "Sample", True), (0x0110, "s", 0, "Sample RAW", True),
@@ -110,6 +116,65 @@ def dng(path: Path, img: Image.Image, preview: bool, orientation: int = 1) -> No
                       compression="jpeg", rowsperstrip=img.height, subfiletype=1, metadata=None, software="")
 
 
+def lossless_jpeg(cfa: np.ndarray) -> bytes:
+    """Canon's RAW compression: a 14-bit lossless JPEG holding each row as pairs of neighbouring pixels."""
+    rows, cols = cfa.shape
+    before = np.empty_like(cfa)
+    before[:, 2:] = cfa[:, :-2]                             # a pixel is predicted from the last one of its colour,
+    before[1:, :2], before[0, :2] = cfa[:-1, :2], 1 << 13   # or at the start of a row, from the row above
+    bits = []
+    for v in (cfa - before).ravel().tolist():
+        size = abs(v).bit_length()                          # sent as 4 bits, then the difference in that many bits
+        bits.append(f"{size:04b}" + (f"{v if v > 0 else v + (1 << size) - 1:0{size}b}" if size else ""))
+    stream = "".join(bits)
+    stream += "1" * (-len(stream) % 8)
+    data = int(stream, 2).to_bytes(len(stream) // 8, "big").replace(b"\xff", b"\xff\x00")
+    huffman = b"\xff\xc4" + struct.pack(">HB", 34, 0) + bytes((0, 0, 0, 15, *[0] * 12, *range(15)))
+    frame = b"\xff\xc3" + struct.pack(">HBHHB", 14, 14, rows, cols // 2, 2) + bytes((1, 0x11, 0, 2, 0x11, 0))
+    scan = b"\xff\xda" + struct.pack(">HB", 10, 2) + bytes((1, 0, 2, 0, 1, 0, 0))
+    return b"\xff\xd8" + huffman + frame + scan + data + b"\xff\xd9"
+
+
+def cr2(path: Path, img: Image.Image) -> None:
+    """A Canon .cr2, laid out as the camera does it: a full-size JPEG, a thumbnail, then the sensor data."""
+    out = bytearray(b"II*\0" + bytes(4) + b"CR\x02\0" + bytes(4))
+
+    def put(data: bytes) -> int:
+        out.extend(bytes(len(out) % 2))
+        out.extend(data)
+        return len(out) - len(data)
+
+    def ifd(tags: dict[int, tuple[str, object]], following: int = 0) -> int:
+        entries = b""
+        for tag, (kind, value) in sorted(tags.items()):
+            if kind == "s":
+                data, code, count = value + b"\0", 2, len(value) + 1
+            else:
+                data = struct.pack(f"<{len(value)}{'I' if kind == 'R' else kind}", *value)
+                code, count = {"H": (3, len(value)), "I": (4, len(value)), "R": (5, len(value) // 2)}[kind]
+            entries += struct.pack("<HHI", tag, code, count) + (data.ljust(4, b"\0") if len(data) <= 4 else struct.pack("<I", put(data)))
+        return put(struct.pack("<H", len(tags)) + entries + struct.pack("<I", following))
+
+    def jpeg(picture: Image.Image) -> tuple[int, int]:
+        data = io.BytesIO()
+        picture.save(data, "JPEG", quality=97, subsampling=0)
+        return put(data.getvalue()), len(data.getvalue())
+
+    full, thumb = jpeg(img), jpeg(img.resize((150, 50)))
+    raw = lossless_jpeg(np.rint(sensor(img) * 15000).astype(np.int64))
+    # Written last to first, because each one points to the next.
+    sensor_ifd = ifd({0x0103: ("H", (6,)), 0x0111: ("I", (put(raw),)), 0x0117: ("I", (len(raw),)), 0xC640: ("H", (0, 0, img.width))})
+    thumb_ifd = ifd({0x0201: ("I", thumb[:1]), 0x0202: ("I", thumb[1:])}, sensor_ifd)
+    exif = ifd({0x829A: ("R", (1, 250)), 0x829D: ("R", (28, 10)), 0x8827: ("H", (200,)), 0x9003: ("s", b"2026:07:12 10:15:00"),
+                0x920A: ("R", (35, 1))})
+    first = ifd({0x0100: ("H", (img.width,)), 0x0101: ("H", (img.height,)), 0x0102: ("H", (8, 8, 8)), 0x0103: ("H", (6,)),
+                 0x010F: ("s", b"Canon"), 0x0110: ("s", b"Canon EOS 5D Mark II"), 0x0111: ("I", full[:1]), 0x0112: ("H", (1,)),
+                 0x0117: ("I", full[1:]), 0x8769: ("I", (exif,))}, thumb_ifd)
+    struct.pack_into("<I", out, 4, first)
+    struct.pack_into("<I", out, 12, sensor_ifd)
+    path.write_bytes(out)
+
+
 def formats(out: Path) -> None:
     out.mkdir(parents=True, exist_ok=True)
     img = patches(SRGB, linear_to_srgb)
@@ -124,6 +189,7 @@ def formats(out: Path) -> None:
     dng(out / "built-in-jpeg.dng", img, preview=True)
     dng(out / "built-in-jpeg-sideways.dng", img.transpose(Image.Transpose.ROTATE_90), preview=True, orientation=6)
     dng(out / "developed.dng", img, preview=False)
+    cr2(out / "canon.cr2", img)
 
 
 def zoom(out: Path) -> None:

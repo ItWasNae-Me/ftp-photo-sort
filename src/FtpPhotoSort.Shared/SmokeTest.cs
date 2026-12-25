@@ -58,6 +58,7 @@ public sealed class SmokeTest(IAppPlatform platform, ISmokeHost host, MainViewMo
         Require(vm.HasLibrary && vm.PhotoCount > 0, $"no photos loaded from {photos}: {vm.StatusText}");
         await host.Settle(3000);
         host.Screenshot(Path.Combine(output, "2-groups-light.png"));
+        var singles = Singles();
 
         vm.ApplyTheme(ThemeMode.Dark);
         await host.Settle(1500);
@@ -76,6 +77,7 @@ public sealed class SmokeTest(IAppPlatform platform, ISmokeHost host, MainViewMo
         if (checks is not null)
         {
             results = " checks: " + string.Join("; ",
+                singles,
                 Colours(Path.Combine(checks, "colour")),
                 Formats(Path.Combine(checks, "formats")),
                 Zoom(Path.Combine(checks, "zoom")),
@@ -95,6 +97,26 @@ public sealed class SmokeTest(IAppPlatform platform, ISmokeHost host, MainViewMo
                 $"Compare is not at 100%: {vm.ZoomText}");
         }
         return $"photos={vm.PhotoCount} groups={vm.GroupCount} marked={vm.MarkedCount} fonts={host.DescribeBrandFont()}{results}";
+    }
+
+    /// <summary>Every photo found is listed, and any that are filtered out are accounted for on screen.</summary>
+    private string Singles()
+    {
+        int Listed() => vm.VisibleGroups.Sum(g => g.Count);
+        bool before = vm.HideSingles;
+        try
+        {
+            vm.HideSingles = false;
+            Require(Listed() == vm.PhotoCount && vm.HiddenText == "", $"{vm.PhotoCount} photos found but {Listed()} listed");
+            vm.HideSingles = true;
+            int hidden = vm.PhotoCount - Listed();
+            Require(hidden > 0 && vm.HiddenText.StartsWith($"{hidden} ", StringComparison.Ordinal), $"{hidden} photos hidden but the list says \"{vm.HiddenText}\"");
+            return $"singles ok, {hidden} can be hidden";
+        }
+        finally
+        {
+            vm.HideSingles = before;
+        }
     }
 
     /// <summary>Every file shows the same three colours once its colour space is taken into account, at any decode size.</summary>

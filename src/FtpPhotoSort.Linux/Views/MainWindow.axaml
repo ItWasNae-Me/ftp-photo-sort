@@ -87,6 +87,7 @@
                             <Run Text="{Binding ReviewedCount, Mode=OneWay}" /><Run Text=" reviewed · " /><Run Text="{Binding PhotoCount, Mode=OneWay}" /><Run Text=" photos" />
                         </TextBlock>
                         <CheckBox Content="Hide single photos" IsChecked="{Binding HideSingles}" />
+                        <TextBlock Text="{Binding HiddenText}" Classes="muted" Margin="0,4,0,0" />
                     </StackPanel>
 
                     <ListBox x:Name="GroupList" Classes="groups" Margin="6,0,0,0" ItemsSource="{Binding VisibleGroups}" SelectedItem="{Binding SelectedGroup}"
