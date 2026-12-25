@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using FtpPhotoSort.Core;
 
 namespace FtpPhotoSort.Shared;
@@ -18,7 +19,13 @@ public sealed class AppSettings
     public int BurstSeconds { get; set; } = 2;
     public int MaxGapMinutes { get; set; } = 10;
     public bool Recursive { get; set; } = true;
-    public bool HideSingles { get; set; } = true;
+
+    /// <summary>
+    /// Off by default, or most of an ordinary folder looks as if it wasn't found. It used to be on and was saved as "HideSingles"
+    /// whether or not the user had chosen it, so it is stored under a new name to leave that value behind.
+    /// </summary>
+    [JsonPropertyName("HideSinglePhotos")]
+    public bool HideSingles { get; set; }
 
     public bool UsePython { get; set; }
     public string? PythonPath { get; set; }

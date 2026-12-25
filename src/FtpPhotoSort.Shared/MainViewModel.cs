@@ -78,6 +78,8 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] private int _groupCount;
     [ObservableProperty] private int _photoCount;
     [ObservableProperty] private int _reviewedCount;
+    /// <summary>Says how many photos the filter leaves out, so they don't seem to be missing. Empty if none.</summary>
+    [ObservableProperty] private string _hiddenText = "";
 
     public bool HasMarked => MarkedCount > 0;
     partial void OnMarkedCountChanged(int value) => OnPropertyChanged(nameof(HasMarked));
@@ -280,6 +282,8 @@ public sealed partial class MainViewModel : ObservableObject
         MarkedSizeText = Format.Bytes(marked.Sum(p => p.Model.TotalBytes));
         GroupCount = VisibleGroups.Count;
         PhotoCount = _photoVms.Count;
+        int hidden = PhotoCount - VisibleGroups.Sum(g => g.Count);
+        HiddenText = hidden == 0 ? "" : $"{hidden} single photo{(hidden == 1 ? "" : "s")} hidden";
         ReviewedCount = VisibleGroups.Count(g => g.IsReviewed);
     }
 

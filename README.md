@@ -19,6 +19,7 @@ The Windows screenshots are made by CI using the 18 synthetic test photos from `
    - **How they look**, using a 64-bit perceptual difference hash. Bursts are matched loosely, shots a few minutes apart only if near-identical.
    - Moments are then gathered into **events** (an outing or shoot), split by gaps over 90 minutes or a jump of more than 1 km.
 3. Each group gets a **suggested keeper** (the BEST badge), ranked by sharpness (variance of the Laplacian), exposure (clipped highlights and shadows) and resolution. With the optional Python helper it also checks **faces, open eyes and face sharpness**.
+   Photos with no similar shots are listed too, on their own. Tick **Hide single photos** to see only the groups; the list then says how many are hidden.
 4. You mark photos **Keep** or **Reject**, then **Remove marked…** sends them to the **Recycle Bin** (**Trash** on Linux, or a `_Rejected` folder). Nothing is ever deleted permanently.
 5. **Marks are saved as you go**, so you can close the app and carry on later from the first group you haven't decided. **Undo** takes back marks one action at a time. To get back photos you've already removed, restore them from the Recycle Bin or `_Rejected`.
 
